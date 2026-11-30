@@ -9,7 +9,7 @@ Sendan itself is AGPL-3.0-or-later. Its own source is linked in the footer,
 which is a separate obligation and is not discharged by this file.
 
 ------------------------------------------------------------------------
-@sveltejs/kit 3.4.0
+@sveltejs/kit 3.4.1
 ------------------------------------------------------------------------
 
 Copyright (c) 2020 [these people](https://github.com/sveltejs/kit/graphs/contributors)
@@ -64,10 +64,10 @@ Special thank you to the authors of original C algorithms:
 - Yann Collet
 
 ------------------------------------------------------------------------
-svelte 5.59.1
+svelte 5.59.2
 ------------------------------------------------------------------------
 
-Copyright (c) 2016-2025 [Svelte Contributors](https://github.com/sveltejs/svelte/graphs/contributors)
+Copyright (c) 2016-2026 [Svelte Contributors](https://github.com/sveltejs/svelte/graphs/contributors)
 
 Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
 
