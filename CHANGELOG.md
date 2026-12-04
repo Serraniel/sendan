@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.4.3](https://github.com/Serraniel/sendan/compare/v0.4.2...v0.4.3) (2026-11-30)
+
+
+### Bug Fixes
+
+* **deps:** regenerate the notices for @sveltejs/kit and svelte ([06c55eb](https://github.com/Serraniel/sendan/commit/06c55eb239698d278537fc1ddb594349e2331fc1))
+* **deps:** regenerate the notices for github.com/tus/tusd/v2, go.yaml.in/yaml/v3 and modernc.org/sqlite ([f1c9aea](https://github.com/Serraniel/sendan/commit/f1c9aea0830ad1486b275b771fa25981f90f5e0b))
+
 ## [0.4.2](https://github.com/Serraniel/sendan/compare/v0.4.1...v0.4.2) (2026-11-25)
 
 
