@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.4.4](https://github.com/Serraniel/sendan/compare/v0.4.3...v0.4.4) (2026-12-10)
+
+
+### Bug Fixes
+
+* **deps:** build with Go 1.27.5 ([d99ca0c](https://github.com/Serraniel/sendan/commit/d99ca0c9f0620bd90def69f570837d2e203af3c4))
+* **deps:** regenerate the notices for modernc.org/sqlite ([3054784](https://github.com/Serraniel/sendan/commit/305478408aac93b98e559cd8153288f628fff197))
+* **deps:** regenerate the notices for svelte ([7d6d5ce](https://github.com/Serraniel/sendan/commit/7d6d5cef0379a82e2787477104f5d2a13223b006))
+
 ## [0.4.3](https://github.com/Serraniel/sendan/compare/v0.4.2...v0.4.3) (2026-11-30)
 
 
