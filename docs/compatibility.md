@@ -42,6 +42,12 @@ is marked, the metadata endpoint reports which protocol produced it, and the
 transparency card names the model with the reason beside it rather than in a
 footnote.
 
+Such an upload also carries **no `schemeVersion`**. Sendan's own wire format
+records which version produced an upload, and a client refuses a version it
+does not implement (spec §11.1). A compatibility upload is in Firefox Send's
+key schedule, which that specification does not describe and does not version,
+so the field is absent rather than claiming a version this project defines.
+
 ## What is tested
 
 Compatibility that is not continuously tested is compatibility that has already
