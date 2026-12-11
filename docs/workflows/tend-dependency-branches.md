@@ -103,3 +103,15 @@ that changes the binary from one that only changes a test. A Go bump therefore
 still produces no release. See the issue linked from #292 for the two ways to
 close that, one of which would also give the binaries the licence notices they
 arguably already owe.
+
+## Why the tended branch still needs a nudge
+
+The push this job makes starts no workflow run: GitHub suppresses runs for
+pushes authenticated with `GITHUB_TOKEN`, so the commit arrives with no checks
+and the pull request cannot merge on required checks that never ran. #342 waited
+a day for a person to notice.
+
+The checkout already uses a GitHub App token when one is configured, and a push
+authenticated as an app does start a run.
+[release-bot-app](release-bot-app.md) is what to create; until then this job
+finishes its own work except for the last step, which is the one that matters.
