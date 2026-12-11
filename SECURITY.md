@@ -392,6 +392,35 @@ than prevention**:
   bytes, so a backdoor has to be present in source that anybody can read, not
   smuggled into a binary.
 
+### What the Sigstore bundles are, and are not
+
+A release publishes `manifest.json.sigstore.json` and
+`SHA256SUMS.sigstore.json`, and the container image is signed through Sigstore
+too. **The client does not verify any of them**, and that is a decision rather
+than an omission: doing it properly costs 365 further modules and triples the
+size of the one binary whose smallness is the argument for auditing it
+(`internal/signature/minisign.go`).
+
+So the trust boundary is:
+
+- **Authenticity of a release rests on Ed25519 and SLH-DSA, both required.**
+  Two families, one of which a quantum computer breaks and one of which it does
+  not. Neither is sufficient alone.
+- **The Sigstore material is supplementary.** Its value is the transparency log
+  - the discovery property above - and the convenience of tooling that already
+  speaks Sigstore.
+- **A consumer who verifies only a bundle is trusting a different thing**: a
+  Fulcio-issued **ECDSA** certificate binding the signature to a workflow run,
+  plus the log. That is a reasonable thing for a distribution packager to do and
+  it is not what this project's own check establishes. If the curve were broken,
+  the bundles would be forgeable while the signature pair still stood.
+
+That asymmetry is why the bundles are kept rather than removed: they carry a
+property the pair does not have, they are not load-bearing for authenticity, and
+a packager who wants them should know which of the two they are relying on.
+`internal/client`'s tests hold the boundary in place - a bundle must neither
+rescue a missing signature nor be fetched at all.
+
 "We cannot stop it, and it cannot be done silently" is a weaker property than
 an offline key would give, and it is the true one. An offline key would also
 not survive a *persistent* compromise, since the public key the client checks
@@ -477,6 +506,17 @@ project configuring one.
 `scripts/check-trust-anchor.sh` fails when that list changes, so a dependency
 bump that adds a primitive to the trust anchor arrives as a diff somebody reads
 rather than as a surprise in a binary.
+
+## When a primitive falls
+
+[`docs/incident-playbook.md`](docs/incident-playbook.md) is what to do when
+something in the inventory is broken, weakened, or credibly reported to be:
+how to tell an incident from a rumour, the order the steps have to happen in,
+and the one that is a trap - a release signed with only the surviving signature
+family fails for every client already installed.
+
+It is written in advance because none of that is obvious while it is happening,
+and it has not been rehearsed yet, which the document says at the top.
 
 ## Cryptographic design
 
