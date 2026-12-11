@@ -224,6 +224,38 @@ func TestVerifyReportsAnUndeclaredBrowserPrimitive(t *testing.T) {
 	}
 }
 
+func TestVerifyReportsADeclaredAbsenceThatIsPresent(t *testing.T) {
+	root := t.TempDir()
+	source := filepath.Join(root, "server.go")
+	body := "package server\n\nvar c = tls.Config{CurvePreferences: []tls.CurveID{tls.X25519}}\n"
+	if err := os.WriteFile(source, []byte(body), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	inv := inventory{Assets: []asset{{
+		ID: "tls", Name: "TLS", Primitive: "other",
+		AbsentPatterns: []absence{{Pattern: "CurvePreferences", Note: "it would drop the hybrid group"}},
+	}}}
+
+	failures := verify(inv, root)
+	if len(failures) != 1 {
+		t.Fatalf("got %d failures, want 1: %v", len(failures), failures)
+	}
+	if !strings.Contains(failures[0], "server.go") || !strings.Contains(failures[0], "hybrid group") {
+		t.Errorf("the failure does not say where or why: %s", failures[0])
+	}
+}
+
+func TestADeclaredAbsenceSatisfiesTheEvidenceRequirement(t *testing.T) {
+	inv := inventory{Assets: []asset{{
+		ID: "tls", Name: "TLS", Primitive: "other",
+		AbsentPatterns: []absence{{Pattern: "CurvePreferences", Note: "it would drop the hybrid group"}},
+	}}}
+	if failures := verify(inv, t.TempDir()); len(failures) != 0 {
+		t.Errorf("an entry evidenced by an absence was reported: %v", failures)
+	}
+}
+
 // An entry with neither evidence nor a reason for having none is how the
 // inventory would rot: it would keep passing while describing nothing.
 func TestVerifyRequiresEvidenceOrAReasonForItsAbsence(t *testing.T) {

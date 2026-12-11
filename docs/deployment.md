@@ -154,6 +154,31 @@ TLS is not only about confidentiality here. Streaming an upload from a browser
 needs HTTP/2, which browsers offer only over TLS, so an instance served over
 plain HTTP falls back to buffering the file in memory before sending it.
 
+### What the proxy should negotiate
+
+**TLS 1.3, and a hybrid key exchange group.** End-to-end encryption means TLS is
+not what protects file contents - a link secret never reaches the server, and
+the content is already sealed before it leaves the browser. What TLS does
+protect is the integrity of the client the browser loads, and the link secret
+while the recipient's browser is fetching the page that will use it.
+
+A hybrid group matters for a reason specific to this kind of service: a
+recorded TLS session can be decrypted years later by whoever eventually has the
+machine for it, and a link secret in a fragment is of indefinite value. Hybrid
+key exchange - a classical and a post-quantum group together, where defeating
+it means defeating both - is what removes that from the recording-today threat
+model.
+
+If the proxy terminates in Go, this is already the default: since Go 1.24,
+`crypto/tls` offers **X25519MLKEM768** unless `CurvePreferences` is set, and
+setting it is how instances lose the hybrid group without noticing. Sendan
+itself never sets it, and `scripts/check-crypto-inventory.sh` fails if that
+changes. nginx with OpenSSL 3.5 or later offers it as `X25519MLKEM768` in
+`ssl_ecdh_curve`; Caddy offers it by default.
+
+This is guidance, not something an instance can enforce: the proxy is the
+operator's. Sendan cannot tell what was negotiated upstream of it.
+
 ### The failure operators hit first
 
 **A default nginx refuses every upload over one megabyte.** Measured, not

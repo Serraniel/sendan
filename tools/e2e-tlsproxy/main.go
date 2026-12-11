@@ -73,7 +73,12 @@ func main() {
 		Handler: proxy,
 		// Left to Go's default ALPN, which offers h2 and http/1.1. h2 is the
 		// point: it is what makes a streamed request body possible.
-		TLSConfig:         &tls.Config{Certificates: []tls.Certificate{certificate}, MinVersion: tls.VersionTLS12},
+		//
+		// TLS 1.3 as the floor, and the curve selection left alone: what the
+		// browser tests exercise should be what docs/deployment.md asks
+		// operators for, and the default selection is what makes the key
+		// exchange hybrid. Every browser these tests run supports 1.3.
+		TLSConfig:         &tls.Config{Certificates: []tls.Certificate{certificate}, MinVersion: tls.VersionTLS13},
 		ReadHeaderTimeout: 30 * time.Second,
 	}
 
