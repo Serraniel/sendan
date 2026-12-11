@@ -204,10 +204,15 @@ if [ "$served" != "$latest" ]; then
 fi
 say "image: golang:$tag at $digest, serving Go $served"
 
-# ---- rewrite the nine places ----------------------------------------------
+# ---- rewrite both places --------------------------------------------------
+#
+# Two files, not nine. The workflows used to carry a GO_VERSION literal each,
+# and rewriting them is what this job could not push: a change under
+# .github/workflows needs a GitHub App's Workflows permission, which
+# GITHUB_TOKEN does not have and the `permissions:` key cannot grant. The
+# workflows now read the directive themselves. See #392.
 
 sed -i "s/^toolchain go$current\$/toolchain go$latest/" go.mod
-sed -i "s/GO_VERSION: \"$current\"/GO_VERSION: \"$latest\"/" .github/workflows/*.yml
 sed -i -E "s#golang:${current//./\\.}-alpine@sha256:[0-9a-f]{64}#golang:$tag@$digest#" Dockerfile
 
 # Loud rather than clever, for the same reason tend-dependency-branches.sh is:
@@ -216,17 +221,16 @@ sed -i -E "s#golang:${current//./\\.}-alpine@sha256:[0-9a-f]{64}#golang:$tag@$di
 #
 # `git diff --name-only` rather than `git status --porcelain`: the question is
 # what the rewrite changed, and status also lists untracked files, which this
-# did not create. The workflow names carry digits - e2e-test.yml - so the
-# pattern has to admit them.
+# did not create.
 unexpected=$(git diff --name-only \
-  | grep -vE '^(go\.mod|Dockerfile|\.github/workflows/[a-z0-9-]+\.yml)$' || true)
+  | grep -vE '^(go\.mod|Dockerfile)$' || true)
 if [ -n "$unexpected" ]; then
   say "the rewrite touched paths this does not expect, so nothing was committed:"
   printf '  %s\n' $unexpected
   # Only the paths this wrote. The tree was clean on entry, so this restores it
   # without reaching for `git checkout -- .`, which would discard anything else
   # that happened to be there.
-  git checkout -- go.mod Dockerfile .github/workflows || true
+  git checkout -- go.mod Dockerfile || true
   exit 1
 fi
 
@@ -253,7 +257,7 @@ fi
 # ---- propose it -----------------------------------------------------------
 
 git checkout --quiet -B "$branch"
-git add go.mod Dockerfile .github/workflows
+git add go.mod Dockerfile
 git -c user.name="github-actions[bot]" \
     -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
     commit --quiet -F - <<MSG

@@ -22,8 +22,8 @@ library finding has its remedy proposed the same morning.
 4. Resolves the manifest-list digest for `golang:<version>-alpine`, and reads
    `GOLANG_VERSION` out of the image config that digest points at. A digest
    whose image does not carry the version being adopted is refused.
-5. Rewrites the nine pinned places, and refuses to commit if anything else
-   changed.
+5. Rewrites `go.mod` and the `Dockerfile`, the only two places a Go version is
+   named, and refuses to commit if anything else changed.
 6. Runs `scripts/check-toolchains.sh`.
 7. Pushes `go-toolchain/<version>` and opens a pull request titled
    `Build with Go <version>`, with the commit prefixed `fix(deps):`.
@@ -40,15 +40,35 @@ makes. This only ever moves the patch inside the line `go.mod` already names.
 
 **It does not merge.** The toolchain gate verifies the change on the branch like
 any other, which is the arrangement worth keeping: the check that asserts the
-nine pins agree is what signs off on moving them. Read the upstream release
+pins agree is what signs off on moving them. Read the upstream release
 notes before merging — a patch release is usually security fixes, but it is
 still a compiler change under a reproducible build.
 
 ## Why this is needed at all
 
-The Go toolchain is pinned exactly, in nine places, held equal by
-`scripts/check-toolchains.sh`. That is deliberate: the released binary's bytes
-depend on the exact compiler, and #183 came from two Gos in one project.
+The Go toolchain is pinned exactly, by `go.mod`'s `toolchain` directive, with
+the `Dockerfile` digest held equal to it by `scripts/check-toolchains.sh`. That
+is deliberate: the released binary's bytes depend on the exact compiler, and
+#183 came from two Gos in one project.
+
+## Why the pin lives in `go.mod` alone
+
+It used to live in nine places: the directive, the `Dockerfile`, and a
+`GO_VERSION` literal in each of seven workflows. This job could rewrite all
+nine and then not push them. A change to anything under `.github/workflows`
+needs a GitHub App's Workflows permission; `GITHUB_TOKEN` does not have it and
+the `permissions:` key cannot grant it, there being no such permission to name.
+So the job failed after doing the work, three runs in a row, and the Go 1.27.5
+security patch - `net/http`, `mime/multipart`, `mime`, `encoding/json` - was
+proposed by hand instead. See #392.
+
+Each job that needs Go now reads the directive into a step output and hands
+that to `setup-go`, so the version is named once and this job writes two files
+it is allowed to push. `setup-go`'s own `go-version-file: go.mod` would be
+shorter and is deliberately not used: it prefers the `toolchain` directive only
+while `GOTOOLCHAIN` is unset, and `setup-go` exports `GOTOOLCHAIN=local` itself,
+so a second `setup-go` in one job would silently resolve the `go` directive -
+the language minimum, an older patch - and build a release against it.
 
 Dependabot does not fill the gap. Its `gomod` ecosystem updates `require`
 entries and has no opinion about the `toolchain` directive, so a standard
