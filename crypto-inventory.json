@@ -257,7 +257,13 @@
       "goPackages": ["crypto/tls"],
       "webTokens": [],
       "evidence": [],
-      "evidenceNote": "Declared with no evidence string on purpose: what matters here is an absence - nothing in this repository pins CurvePreferences, so the hybrid group stays available. Asserting that absence is #399.",
+      "absentPatterns": [
+        {
+          "pattern": "CurvePreferences",
+          "note": "pinning the curve preferences would drop the hybrid X25519MLKEM768 group that the Go toolchain offers by default, and nothing would fail"
+        }
+      ],
+      "evidenceNote": "What matters for this entry is an absence rather than a line of code: nothing here pins CurvePreferences, so the hybrid group stays available. absentPatterns is how that is asserted.",
       "note": "End-to-end encryption means TLS is not what protects file contents. It still protects link secrets in transit and the integrity of what the browser loads."
     },
     {

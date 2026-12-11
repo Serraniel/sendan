@@ -39,6 +39,7 @@ import (
 	"encoding/json"
 	"flag"
 	"fmt"
+	"go/ast"
 	"go/parser"
 	"go/token"
 	"io/fs"
@@ -57,6 +58,16 @@ import (
 type evidence struct {
 	File     string `json:"file"`
 	Contains string `json:"contains"`
+}
+
+// absence is a property stated as something the code must *not* contain. The
+// hybrid TLS group is available because nothing pins CurvePreferences, which is
+// not a line of code anybody can point at: one tidy-looking
+// `CurvePreferences: []tls.CurveID{tls.X25519}` would turn it off and no test
+// would notice. See #399.
+type absence struct {
+	Pattern string `json:"pattern"`
+	Note    string `json:"note"`
 }
 
 type implementation struct {
@@ -82,6 +93,7 @@ type asset struct {
 	GoPackages               []string         `json:"goPackages"`
 	WebTokens                []string         `json:"webTokens"`
 	Evidence                 []evidence       `json:"evidence"`
+	AbsentPatterns           []absence        `json:"absentPatterns"`
 	EvidenceNote             string           `json:"evidenceNote"`
 	Note                     string           `json:"note"`
 }
@@ -372,7 +384,7 @@ func verify(inv inventory, root string) []string {
 	//    what catches a changed parameter: the Argon2id cost appears in the
 	//    inventory and in password.go, and moving one without the other fails.
 	for _, a := range inv.Assets {
-		if len(a.Evidence) == 0 && a.EvidenceNote == "" {
+		if len(a.Evidence) == 0 && len(a.AbsentPatterns) == 0 && a.EvidenceNote == "" {
 			failures = append(failures, fmt.Sprintf(
 				"%s: no evidence and no evidenceNote saying why", a.ID))
 			continue
@@ -391,6 +403,48 @@ func verify(inv inventory, root string) []string {
 		}
 	}
 
+	fset := token.NewFileSet()
+
+	// 1b. Every declared absence is still absent.
+	for _, a := range inv.Assets {
+		for _, want := range a.AbsentPatterns {
+			found := map[string]bool{}
+			err := walk(root, []string{".go"}, func(path string, body []byte) error {
+				// Identifiers rather than text. A property stated as an absence
+				// still has to be explainable in a comment, and this check runs
+				// over its own explanation - and over this package, which names
+				// the pattern in order to look for it. An AST walk sees the
+				// field and not the prose about it.
+				parsed, err := parser.ParseFile(fset, path, body, parser.SkipObjectResolution)
+				if err != nil {
+					return nil
+				}
+				ast.Inspect(parsed, func(n ast.Node) bool {
+					if ident, ok := n.(*ast.Ident); ok && ident.Name == want.Pattern {
+						rel, _ := filepath.Rel(root, path)
+						found[rel] = true
+					}
+					return true
+				})
+				return nil
+			})
+			if err != nil {
+				failures = append(failures, fmt.Sprintf("%s: %v", a.ID, err))
+				continue
+			}
+			if len(found) > 0 {
+				var where []string
+				for f := range found {
+					where = append(where, f)
+				}
+				sort.Strings(where)
+				failures = append(failures, fmt.Sprintf(
+					"%s: %s appears in %s, and the inventory says it does not: %s",
+					a.ID, want.Pattern, strings.Join(where, ", "), want.Note))
+			}
+		}
+	}
+
 	// 2. Nothing cryptographic is imported that no entry declares.
 	declared := map[string]string{}
 	for _, a := range inv.Assets {
@@ -402,7 +456,6 @@ func verify(inv inventory, root string) []string {
 		declared[n.Package] = "non-primitive"
 	}
 
-	fset := token.NewFileSet()
 	undeclared := map[string][]string{}
 	err := walk(root, []string{".go"}, func(path string, body []byte) error {
 		file, err := parser.ParseFile(fset, path, body, parser.ImportsOnly)

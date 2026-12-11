@@ -455,15 +455,28 @@ true.
 
 Two things it is worth reading the inventory for:
 
-- **Nine of the eleven assets are in the trust anchor**, and only one of those
-  nine is a third-party implementation: SLH-DSA, from `cloudflare/circl`.
-  Ed25519, AES, HKDF, SHA-256 and the CSPRNG all come from the Go standard
-  library.
-- **No elliptic curve other than Edwards25519 ships.** `crypto/ecdsa` appears
-  once, in the TLS proxy the browser tests need, which is never released.
-  Sigstore's bundles do rest on ECDSA, and the client deliberately does not
-  verify them - see [What these signatures do not
+- **Nine of the eleven assets are in the trust anchor**, and one of those nine
+  is the only primitive this project calls through a third-party
+  implementation: SLH-DSA, from `cloudflare/circl`. Ed25519, AES, HKDF, SHA-256
+  and the CSPRNG all come from the Go standard library.
+- **This project calls no elliptic curve other than Edwards25519.**
+  `crypto/ecdsa` is imported once, by the TLS proxy the browser tests need,
+  which is never released. Sigstore's bundles do rest on ECDSA, and the client
+  deliberately does not verify them - see [What these signatures do not
   establish](#what-these-signatures-do-not-establish).
+
+What this project *calls* and what the binary *contains* are different
+questions, and the second one has a longer answer.
+[`trust-anchor-crypto.txt`](trust-anchor-crypto.txt) records it: 89 packages,
+because `crypto/tls` reaches ECDSA, RSA, DSA, MD5, RC4, SHA-1 and DES, and
+because `circl` brings its own SHA-3, Keccak and KangarooTwelve along with
+SLH-DSA. Go's own `crypto/mlkem`, `crypto/mldsa` and `crypto/hpke` are in there
+too, which is why the client negotiates a hybrid TLS key exchange without this
+project configuring one.
+
+`scripts/check-trust-anchor.sh` fails when that list changes, so a dependency
+bump that adds a primitive to the trust anchor arrives as a diff somebody reads
+rather than as a surprise in a binary.
 
 ## Cryptographic design
 

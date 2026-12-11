@@ -302,6 +302,11 @@ jobs:
         run: ./scripts/check-toolchains.sh
       - name: The cryptographic inventory describes this code
         run: ./scripts/check-crypto-inventory.sh
+      # What the client *contains*, as opposed to what this project calls: a
+      # dependency can add a primitive to the trust anchor without anybody
+      # writing cryptographic code. See #400.
+      - name: The trust anchor contains no primitive nobody recorded
+        run: ./scripts/check-trust-anchor.sh
 
       # The security scan decides pull requests with this comparison, so a
       # change to it is a change to what can reach main.
