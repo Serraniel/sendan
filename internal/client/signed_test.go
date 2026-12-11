@@ -173,6 +173,57 @@ func aReleasePageWithBoth(t *testing.T, body, ed, pq []byte) (*client.Client, st
 	return &client.Client{Origin: server.URL}, server.URL + "/manifest.json"
 }
 
+// A Sigstore bundle is published beside the manifest, and the client does not
+// look at it: internal/signature explains the trade, which is 365 modules and
+// triple the binary for a tool whose smallness is the argument for auditing it.
+//
+// That leaves a property worth holding on to rather than rediscovering. The
+// bundle rests on ECDSA through Fulcio, so a client that accepted it *instead*
+// of the pair would rest the whole trust anchor on one elliptic curve - the
+// shape of the TLS problem where the key exchange is hybrid and the
+// certificate authenticating it is not. This test fails if that ever changes:
+// the bundle must neither rescue a missing signature nor be fetched at all.
+func TestASigstoreBundleIsNoSubstituteForTheSignaturePair(t *testing.T) {
+	var asked []string
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		asked = append(asked, r.URL.Path)
+		switch {
+		case strings.HasSuffix(r.URL.Path, ".sigstore.json"):
+			// Served, and as far as this client is concerned, irrelevant.
+			_, _ = w.Write([]byte(`{"mediaType":"application/vnd.dev.sigstore.bundle+json;version=0.3"}`))
+		case strings.HasSuffix(r.URL.Path, ".slhdsa"):
+			w.WriteHeader(http.StatusNotFound)
+		case strings.HasSuffix(r.URL.Path, ".minisig"):
+			_, _ = w.Write(signedFixture(t, "manifest.json.minisig"))
+		default:
+			_, _ = w.Write(signedFixture(t, "manifest.json"))
+		}
+	}))
+	t.Cleanup(server.Close)
+
+	c := &client.Client{Origin: server.URL}
+	_, err := c.FetchSignedManifest(context.Background(), server.URL+"/manifest.json", bothKeys(t))
+	if err == nil {
+		t.Fatal("a release with a Sigstore bundle and no post-quantum signature was accepted")
+	}
+
+	// Recording has to be working, or the assertion below passes by accident.
+	var sawManifest, sawSignature bool
+	for _, path := range asked {
+		switch {
+		case strings.Contains(path, "sigstore"):
+			t.Errorf("the client fetched %s; the bundle is not part of what it checks", path)
+		case strings.HasSuffix(path, ".minisig"):
+			sawSignature = true
+		case strings.HasSuffix(path, "manifest.json"):
+			sawManifest = true
+		}
+	}
+	if !sawManifest || !sawSignature {
+		t.Fatalf("the requests were not recorded, so proving the bundle was not fetched proves nothing: %v", asked)
+	}
+}
+
 func bothKeys(t *testing.T) client.Keys {
 	t.Helper()
 	return client.Keys{Ed25519: releasePublicKey(t), PostQuantum: releasePQKey(t)}

@@ -182,9 +182,73 @@ and do not establish.
 > This analysis holds only while the design remains symmetric-only. Introducing
 > a recipient public key — for example, sending to a registered user without
 > sharing a link secret — adds a key encapsulation mechanism and with it Shor
-> exposure. Such a feature must use a **hybrid** X25519 + ML-KEM-768
-> construction, matching current TLS deployment, so that a weakness in either
-> component alone is not sufficient to break it.
+> exposure. Such a feature must be **hybrid**: a classical and a post-quantum
+> component, from **independent families**, where recovering the shared secret
+> requires defeating **both**. X25519 + ML-KEM-768 is the construction current
+> TLS deployment uses and the default choice; the rule is the composition, not
+> the two names. See §2.4.1 for why that distinction now matters.
+
+#### 2.4.1 The composition rule, and December 2026
+
+The rule this project applies to signatures is the one to apply to any future
+key exchange, and it is worth stating as a rule rather than leaving it in a
+comment. `cmd/sendan-cli/verify.go` puts it plainly: requiring both signatures
+"means a forgery has to defeat the one that is still standing".
+
+So: **classical AND post-quantum, from independent families, neither sufficient
+alone.** Not "prefer the post-quantum one", and not two members of the same
+family.
+
+That distinction stopped being academic in a single fortnight, and the events
+are recorded here with their dates because the reasoning above will outlive the
+news:
+
+- **30 November 2026** — Anthropic published research on lattice cryptography,
+  shared beforehand with the Cryptography Incident Review Group and the US
+  government. Theoretical, concerning lattice problems; not a break of RSA or
+  the elliptic curves.
+- **2 December 2026** — ONCD, NSA and CISA stated jointly that findings
+  disclosed by AI companies "impact the security of some cryptography currently
+  in use", assessed as *not* "an immediate and widespread threat". The NSA
+  separately described the discoveries as a significant threat to cryptographic
+  systems and urged national-security operators to accelerate their migration.
+  Neither statement named an algorithm.
+- Filippo Valsorda's reading of that guidance was that the systems at risk may
+  be vulnerable to attacks that **do not require a quantum computer**.
+- **8 December 2026** — Google Quantum AI estimated that around thirteen
+  networked quantum computers could recover a secp256k1 private key in roughly
+  21 seconds. A resource estimate; the hardware does not exist.
+- Unconfirmed: Bruce Schneier relayed a report that P-256 is broken, which Rob
+  Joyce disputed. No confirmation either way at the time of writing.
+- Standing timeline, unchanged: NIST deprecates RSA and the classical curves
+  after 2030 and disallows them after 2035.
+
+Nothing in that list breaks anything this project uses, and the data path is
+untouched either way: it is symmetric throughout, so it has no Shor exposure to
+hybridise against. Two consequences do follow.
+
+**ML-KEM is lattice-based, which is where the pressure landed.** A hybrid of
+X25519 and ML-KEM-768 has a classical half under long-term pressure and a
+post-quantum half whose family is under new cryptanalytic attention. That is
+survivable — the construction requires both — but it means the PQ half needs a
+named alternative rather than an assumption. If lattice assumptions weaken
+further, the replacement is a **code-based KEM**: HQC, which NIST selected in
+2025 as a backup to ML-KEM, or Classic McEliece, both at a substantial cost in
+key size. Choosing one is a decision for whoever implements the feature; having
+to invent the option under time pressure is not.
+
+**The signature choice was already right, and for this reason.** SLH-DSA was
+chosen over ML-DSA on conservatism grounds, and SLH-DSA is hash-based: the
+30 November results do not reach it. That was a judgement about structured
+hardness assumptions in general rather than a prediction, which is the kind of
+judgement worth repeating — prefer the primitive whose security rests on the
+fewest structural assumptions, even at a cost in size or speed.
+
+For completeness, because it surprises people: the client already negotiates a
+hybrid TLS key exchange. Go's `crypto/tls` has offered X25519MLKEM768 by default
+since 1.24 and this project does not override the curve selection, so
+`crypto/mlkem` is already linked into the binary — see `trust-anchor-crypto.txt`
+and `docs/deployment.md`.
 
 ### 2.5 Absence of a cipher cascade
 
