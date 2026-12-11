@@ -16,8 +16,10 @@ import {
   deriveKeysWithPassword,
   type Keys,
   type Metadata,
+  MINIMUM_SCHEME_VERSION,
   openMetadata,
   type PasswordParams,
+  SCHEME_VERSION,
   unwrapFileKey,
 } from "../crypto/index.js";
 import { fromBase64Url, toBase64Url } from "./link.js";
@@ -46,6 +48,8 @@ export type DownloadFault =
   | "unavailable"
   | "password-wrong"
   | "damaged"
+  | "scheme-future"
+  | "scheme-retired"
   | "corrupt"
   | "too-many-attempts"
   | "unreachable";
@@ -71,6 +75,13 @@ export interface UploadMetadata {
   metadataEnvelope: Uint8Array;
   metadataNonce: Uint8Array;
   passwordRequired: boolean;
+  /**
+   * The wire format version that produced this upload.
+   *
+   * Zero when the instance sent none: either a compatibility upload, or an
+   * instance older than the field, which only ever produced version 1.
+   */
+  schemeVersion: number;
   /** Present only when a password is required. */
   kdf: PasswordParams | null;
   /** Absent when the upload never expires. */
@@ -136,7 +147,45 @@ export async function fetchMetadata(
   if (parsed === null) {
     throw new DownloadError("unreachable", "The instance sent something unreadable.");
   }
+  refuseUnsupportedScheme(parsed);
   return parsed;
+}
+
+/**
+ * Refuses an upload whose wire format version this client does not implement.
+ *
+ * Here rather than at decryption, because the refusal has to happen before any
+ * key is derived: spec §11 forbids detecting a version by trying one. The
+ * version is not secret - the instance publishes it to anyone holding an
+ * identifier - so unlike a wrong password it can be reported for what it is.
+ *
+ * `scheme-future` and `scheme-retired` are separate faults from
+ * `password-wrong` and `damaged` on purpose. Those two are indistinguishable
+ * from each other by construction, and folding a version mismatch into them
+ * would tell somebody with an out-of-date client that their file was corrupt.
+ */
+export function refuseUnsupportedScheme(metadata: UploadMetadata): void {
+  if (metadata.endpoints === "compatibility") return;
+
+  // An instance too old to send the field only ever produced version 1.
+  const version = metadata.schemeVersion === 0 ? 1 : metadata.schemeVersion;
+
+  if (version > SCHEME_VERSION) {
+    throw new DownloadError(
+      "scheme-future",
+      "This file was stored in a newer format than this page understands. " +
+        "Reload to pick up the current version of the app, and if that does not " +
+        "help, the instance is ahead of this client.",
+    );
+  }
+  if (version < MINIMUM_SCHEME_VERSION) {
+    throw new DownloadError(
+      "scheme-retired",
+      "This file was stored in a format that is no longer accepted, because " +
+        "something it relied on was retired. The command line client can still " +
+        "open it with --accept-retired-scheme if the file is yours.",
+    );
+  }
 }
 
 function retryAfter(response: Response): number | null {
@@ -185,6 +234,12 @@ export function parseMetadata(value: unknown): UploadMetadata | null {
     }
   }
 
+  let schemeVersion = 0;
+  if (v.schemeVersion !== undefined && v.schemeVersion !== null) {
+    if (typeof v.schemeVersion !== "number" || !Number.isInteger(v.schemeVersion)) return null;
+    schemeVersion = v.schemeVersion;
+  }
+
   let kdf: PasswordParams | null = null;
   if (v.passwordRequired) {
     // Required when a password is set: without them no key can be derived, so
@@ -216,6 +271,7 @@ export function parseMetadata(value: unknown): UploadMetadata | null {
     metadataEnvelope: binary.metadataEnvelope as Uint8Array,
     metadataNonce: binary.metadataNonce as Uint8Array,
     passwordRequired: v.passwordRequired,
+    schemeVersion,
     kdf,
     expiresAt,
     downloadsRemaining,
@@ -522,6 +578,19 @@ export function explain(fault: DownloadFault): string {
       return (
         "The file did not pass its integrity check. What arrived is not what " +
         "was sent, so none of it is shown rather than part of it."
+      );
+    case "scheme-future":
+      return (
+        "This file was stored in a newer format than this page understands. " +
+        "Reload to pick up the current version of the app; if that does not " +
+        "help, the instance is running ahead of this client."
+      );
+    case "scheme-retired":
+      return (
+        "This file was stored in a format that is no longer accepted, because " +
+        "something it relied on was retired. Nothing is wrong with the link. " +
+        "If the file is yours, the command line client can still open it with " +
+        "--accept-retired-scheme, and you should re-upload it afterwards."
       );
     case "too-many-attempts":
       return "Too many attempts have been made against this upload. Wait, then try again.";

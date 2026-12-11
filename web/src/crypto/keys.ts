@@ -24,6 +24,24 @@ const LABEL_WRAPPING = "sendan/v1/kek";
 const LABEL_METADATA = "sendan/v1/metadata";
 const LABEL_AUTH = "sendan/v1/auth";
 
+/**
+ * The wire format version the labels above encode.
+ *
+ * A server records this against every upload and this client checks it before
+ * deriving anything: either it implements the version or it refuses, with no
+ * negotiation and no trial decryption (spec §11). Must match
+ * `crypto.SchemeVersion` in the Go implementation.
+ */
+export const SCHEME_VERSION = 1;
+
+/**
+ * The oldest version this client will open.
+ *
+ * Equal to SCHEME_VERSION while there is only one. Raising it is how a retired
+ * format stops being accepted.
+ */
+export const MINIMUM_SCHEME_VERSION = 1;
+
 /** The three keys derived from one upload's key material. */
 export interface Keys {
   /** Encrypts the file key (spec §6). Never leaves the client. */

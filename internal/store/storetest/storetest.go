@@ -22,6 +22,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Serraniel/sendan/internal/crypto"
 	"github.com/Serraniel/sendan/internal/store"
 )
 
@@ -55,6 +56,8 @@ func Run(t *testing.T, newStore Factory) {
 		"ListDeadRespectsLimit":             testListDeadRespectsLimit,
 		"CheckpointIsSafeToCallAnyTime":     testCheckpointIsSafeToCallAnyTime,
 		"LargeValuesRoundTrip":              testLargeValuesRoundTrip,
+		"SchemeVersionRoundTrips":           testSchemeVersionRoundTrips,
+		"SchemeVersionIsRequired":           testSchemeVersionIsRequired,
 	} {
 		t.Run(name, func(t *testing.T) { fn(t, newStore) })
 	}
@@ -86,6 +89,7 @@ func Sample(t *testing.T, id string) *store.Upload {
 		AuthTokenHash:    bytes.Repeat([]byte{0x05}, 32),
 		OwnerTokenHash:   bytes.Repeat([]byte{0x06}, 32),
 		AtRestKey:        bytes.Repeat([]byte{0x07}, 32),
+		SchemeVersion:    crypto.SchemeVersion,
 		Size:             1024,
 		CreatedAt:        time.Now().UTC().Truncate(time.Second),
 		// Complete by default: an incomplete upload is unreachable, so a
@@ -669,5 +673,40 @@ func testPendingFindsOnlyIncompleteUploads(t *testing.T, newStore Factory) {
 
 	if _, err := s.Pending(t.Context(), NewID(t)); !errors.Is(err, store.ErrNotFound) {
 		t.Fatalf("an unknown upload: got %v, want ErrNotFound", err)
+	}
+}
+
+// The version a record states is the only thing that decides which key
+// schedule applies (spec §11), so it has to survive the database exactly. A
+// column that silently became NULL or zero would make every client treat the
+// upload as version 1 - which is right today and would be wrong the moment it
+// is not.
+func testSchemeVersionRoundTrips(t *testing.T, newStore Factory) {
+	s := newStore(t)
+	now := time.Now()
+
+	u := Sample(t, "SCHEMEVERSIONAAAAAAAAA")
+	u.SchemeVersion = crypto.SchemeVersion
+	if err := s.Create(t.Context(), u); err != nil {
+		t.Fatalf("create: %v", err)
+	}
+
+	got, err := s.Get(t.Context(), u.ID, now)
+	if err != nil {
+		t.Fatalf("get: %v", err)
+	}
+	if got.SchemeVersion != crypto.SchemeVersion {
+		t.Errorf("stored version %d, read back %d", crypto.SchemeVersion, got.SchemeVersion)
+	}
+}
+
+// Refused rather than defaulted, because a default is a version nobody decided.
+func testSchemeVersionIsRequired(t *testing.T, newStore Factory) {
+	s := newStore(t)
+
+	u := Sample(t, "SCHEMEMISSINGAAAAAAAAA")
+	u.SchemeVersion = 0
+	if err := s.Create(t.Context(), u); !errors.Is(err, store.ErrInvalid) {
+		t.Fatalf("an upload with no scheme version was stored: %v", err)
 	}
 }

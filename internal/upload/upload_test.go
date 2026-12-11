@@ -18,6 +18,7 @@ import (
 	"time"
 
 	"github.com/Serraniel/sendan/internal/blob"
+	"github.com/Serraniel/sendan/internal/crypto"
 	"github.com/Serraniel/sendan/internal/logging"
 	"github.com/Serraniel/sendan/internal/ratelimit"
 	"github.com/Serraniel/sendan/internal/store"
@@ -84,6 +85,7 @@ func (h *harness) put(t *testing.T, id, content string, expiresAt time.Time, max
 		AuthTokenHash:    bytes.Repeat([]byte{0x05}, 32),
 		OwnerTokenHash:   sum[:],
 		AtRestKey:        atRest,
+		SchemeVersion:    crypto.SchemeVersion,
 		Size:             int64(len(content)),
 		CreatedAt:        h.clock,
 		// Complete by default: an incomplete upload is unreachable, so a
@@ -178,6 +180,7 @@ func (h *harness) putWith(t *testing.T, id, content string, expiresAt time.Time,
 		AuthTokenHash:    bytes.Repeat([]byte{0x05}, 32),
 		OwnerTokenHash:   sum[:],
 		AtRestKey:        atRest,
+		SchemeVersion:    crypto.SchemeVersion,
 		Size:             int64(len(content)),
 		CreatedAt:        h.clock,
 		// Complete by default: an incomplete upload is unreachable, so a

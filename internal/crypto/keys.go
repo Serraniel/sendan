@@ -39,6 +39,14 @@ const (
 	labelAuth     = "sendan/v1/auth"
 )
 
+// SchemeVersion is the version the labels above encode, which is what a server
+// records against an upload and what a client checks before deriving anything.
+//
+// It is here rather than in the store or the API because this is the package
+// the version is a property of: raising it means new labels, and the two must
+// never disagree. See spec §11 and #396.
+const SchemeVersion = 1
+
 var (
 	// ErrKeyMaterial reports malformed inputs to the key schedule.
 	ErrKeyMaterial = errors.New("crypto: invalid key material")

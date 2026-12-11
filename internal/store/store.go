@@ -81,6 +81,15 @@ type Upload struct {
 	// Password is nil unless the upload is password protected.
 	Password *PasswordParams
 
+	// SchemeVersion is the wire format version that produced this upload, and
+	// zero for a compatibility upload, which is outside this project's
+	// specification (spec §9, §11).
+	//
+	// A client needs it before it derives anything, and it is not negotiable:
+	// the record states it, and a client either implements that version or
+	// refuses. A server writes only the version it implements.
+	SchemeVersion int
+
 	// Size is the stored ciphertext length in bytes.
 	Size int64
 

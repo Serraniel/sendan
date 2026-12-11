@@ -26,6 +26,16 @@ type Client struct {
 	// HTTP is the transport. A nil value uses http.DefaultClient, which is what
 	// the command line wants and what a test replaces.
 	HTTP *http.Client
+
+	// AcceptRetiredScheme opens an upload stored in a wire format version this
+	// client would otherwise refuse (see MinimumSchemeVersion).
+	//
+	// The escape hatch exists because the alternative to refusing is worse in
+	// both directions: a client that silently opens a retired format gives
+	// nobody a reason to stop using it, and one that refuses with no way round
+	// strands people whose own data is in that format. Off by default, named
+	// so nobody sets it by accident, and the command line says what it means.
+	AcceptRetiredScheme bool
 }
 
 func (c *Client) http() *http.Client {

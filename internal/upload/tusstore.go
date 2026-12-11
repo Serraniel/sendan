@@ -136,6 +136,7 @@ func (t *TusStore) newRow(info tus.FileInfo) (*store.Upload, error) {
 		AuthTokenHash:    m.bytes(metaAuthTokenHash, sha256.Size),
 		OwnerTokenHash:   m.bytes(metaOwnerTokenHash, sha256.Size),
 		AtRestKey:        atRest,
+		SchemeVersion:    crypto.SchemeVersion,
 		Size:             info.Size,
 		CreatedAt:        t.svc.now(),
 		MaxDownloads:     m.integer(metaMaxDownloads, t.svc.policy.DefaultMaxDownloads),

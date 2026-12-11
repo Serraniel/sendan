@@ -206,14 +206,7 @@ func createCompat(
 	if err := validateShared(u); err != nil {
 		return err
 	}
-	salt, memory, iterations, parallelism := passwordColumns(u)
-	if _, err := tx.ExecContext(ctx, bind(insertUpload),
-		u.ID, u.WrappedFileKey, u.WrapNonce, u.MetadataEnvelope, u.MetadataNonce,
-		u.AuthTokenHash, u.OwnerTokenHash, u.AtRestKey,
-		salt, memory, iterations, parallelism,
-		u.Size, u.CreatedAt.Unix(), nullableUnix(u.ExpiresAt),
-		u.MaxDownloads, u.DownloadCount, u.BytesServed, nullableUnix(u.CompletedAt),
-	); err != nil {
+	if _, err := tx.ExecContext(ctx, bind(insertUpload), uploadValues(u)...); err != nil {
 		return fmt.Errorf("store: create: %w", err)
 	}
 

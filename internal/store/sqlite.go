@@ -82,14 +82,7 @@ func (s *SQLite) Create(ctx context.Context, u *Upload) error {
 		return err
 	}
 
-	salt, memory, iterations, parallelism := passwordColumns(u)
-
-	_, err := s.db.ExecContext(ctx, insertUpload,
-		u.ID, u.WrappedFileKey, u.WrapNonce, u.MetadataEnvelope, u.MetadataNonce,
-		u.AuthTokenHash, u.OwnerTokenHash, u.AtRestKey,
-		salt, memory, iterations, parallelism,
-		u.Size, u.CreatedAt.Unix(), nullableUnix(u.ExpiresAt), u.MaxDownloads, u.DownloadCount, u.BytesServed, nullableUnix(u.CompletedAt),
-	)
+	_, err := s.db.ExecContext(ctx, insertUpload, uploadValues(u)...)
 	if err != nil {
 		if strings.Contains(err.Error(), "UNIQUE constraint failed") {
 			return fmt.Errorf("%w: %s", ErrConflict, u.ID)
@@ -209,12 +202,14 @@ func scanUpload(row scannable) (*Upload, error) {
 		createdAt          int64
 		expiresAt          sql.NullInt64
 		completedAt        sql.NullInt64
+		scheme             sql.NullInt64
 	)
 	err := row.Scan(
 		&u.ID, &u.WrappedFileKey, &u.WrapNonce, &u.MetadataEnvelope, &u.MetadataNonce,
 		&u.AuthTokenHash, &u.OwnerTokenHash, &u.AtRestKey,
 		&salt, &memory, &iters, &par,
 		&u.Size, &createdAt, &expiresAt, &u.MaxDownloads, &u.DownloadCount, &u.BytesServed, &completedAt,
+		&scheme,
 	)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrNotFound
@@ -224,6 +219,9 @@ func scanUpload(row scannable) (*Upload, error) {
 	}
 
 	u.CreatedAt = time.Unix(createdAt, 0).UTC()
+	if scheme.Valid {
+		u.SchemeVersion = int(scheme.Int64)
+	}
 	if completedAt.Valid {
 		u.CompletedAt = time.Unix(completedAt.Int64, 0).UTC()
 	}
@@ -239,6 +237,15 @@ func scanUpload(row scannable) (*Upload, error) {
 		}
 	}
 	return &u, nil
+}
+
+// nullableScheme keeps NULL meaning "not this specification". A compatibility
+// upload has no scheme version, and writing 0 would make it look like one.
+func nullableScheme(version int) any {
+	if version == 0 {
+		return nil
+	}
+	return int64(version)
 }
 
 func nullableUnix(t time.Time) any {
@@ -261,6 +268,11 @@ func validate(u *Upload) error {
 		return fmt.Errorf("%w: missing wrapped file key", ErrInvalid)
 	case len(u.MetadataEnvelope) == 0 || len(u.MetadataNonce) == 0:
 		return fmt.Errorf("%w: missing metadata envelope", ErrInvalid)
+	case u.SchemeVersion == 0:
+		// Refused rather than defaulted. A row whose version is a fallback is
+		// a row nobody decided the version of, and the whole point of the
+		// column is that the record states it (spec §11).
+		return fmt.Errorf("%w: missing scheme version", ErrInvalid)
 	}
 	return validateShared(u)
 }

@@ -34,6 +34,28 @@ var ErrUnavailable = errors.New(
 // on the failure.
 var ErrPassword = errors.New("that password did not open the file")
 
+// ErrFutureScheme reports an upload written in a wire format version this
+// client does not implement, and ErrRetiredScheme one written in a version it
+// has stopped accepting.
+//
+// Deliberately not ErrPassword or ErrDamaged. Those two are indistinguishable
+// from each other on purpose (spec §13 invariant 5), because telling them apart
+// would say whether a guessed password was the wrong one. A version is not
+// secret - the instance publishes it unauthenticated to anybody holding an
+// identifier - so folding it into that pair would hide a thing worth saying
+// ("upgrade", or "this format was retired") behind a message about passwords,
+// and would make an outdated client look like a corrupted file.
+//
+// Neither failure reaches any decryption. There is no trial decryption and no
+// fallback: a version is either implemented or refused, which is what spec §11
+// requires.
+var (
+	ErrFutureScheme = errors.New(
+		"this file was stored in a newer format than this client understands; update it")
+	ErrRetiredScheme = errors.New(
+		"this file was stored in a format that is no longer accepted")
+)
+
 // ErrDamaged reports a link or stored file that cannot be opened, where no
 // password is involved and so there is nothing to have got wrong.
 var ErrDamaged = errors.New("this link or the stored file is damaged")
@@ -41,6 +63,11 @@ var ErrDamaged = errors.New("this link or the stored file is damaged")
 // Published is what an instance says about an upload before anything is
 // decrypted.
 type Published struct {
+	// SchemeVersion is the wire format version the instance recorded against
+	// this upload. Zero means the instance sent none, which is either a
+	// compatibility upload or a server older than the field.
+	SchemeVersion int
+
 	PasswordRequired bool
 	KDF              *crypto.PasswordParams
 	ExpiresAt        *time.Time
@@ -57,7 +84,9 @@ type publishedJSON struct {
 	WrapNonce        b64 `json:"wrapNonce"`
 	MetadataEnvelope b64 `json:"metadataEnvelope"`
 	MetadataNonce    b64 `json:"metadataNonce"`
+	SchemeVersion    int `json:"schemeVersion"`
 	PasswordRequired bool
+	Endpoints        string `json:"endpoints"`
 	KDF              *struct {
 		Salt        b64 `json:"salt"`
 		MemoryKiB   uint32
@@ -116,7 +145,12 @@ func (c *Client) Describe(ctx context.Context, id string) (*Published, error) {
 		return nil, fmt.Errorf("client: the instance sent something unreadable: %w", err)
 	}
 
+	if err := acceptable(raw.SchemeVersion, raw.Endpoints, MinimumSchemeVersion, c.AcceptRetiredScheme); err != nil {
+		return nil, err
+	}
+
 	p := &Published{
+		SchemeVersion:    raw.SchemeVersion,
 		PasswordRequired: raw.PasswordRequired,
 		ExpiresAt:        raw.ExpiresAt,
 		DownloadsLeft:    raw.DownloadsRemaining,
@@ -139,6 +173,46 @@ func (c *Client) Describe(ctx context.Context, id string) (*Published, error) {
 		}
 	}
 	return p, nil
+}
+
+// MinimumSchemeVersion is the oldest wire format version this client will open.
+//
+// Equal to the current version while there is only one. Raising it is how a
+// retired format stops being accepted, and it is a deliberately small change
+// for that day: one constant, with the escape hatch below for people who still
+// have to recover their own data.
+const MinimumSchemeVersion = crypto.SchemeVersion
+
+// acceptable decides whether a client that implements crypto.SchemeVersion may
+// open an upload the instance describes.
+//
+// The version comes from the stored record, and nothing the holder of a link
+// can say changes which schedule applies. A client cannot be talked down to an
+// older format by a server, because the only thing an older version buys is a
+// refusal; and a wrong version never produces a weaker success, because the
+// version's labels are inside the key derivation, so deriving under the wrong
+// one yields an authentication failure rather than a decryption.
+// The minimum is a parameter rather than read from the constant, so the day a
+// version is retired can be tested before it arrives rather than after.
+func acceptable(version int, endpoints string, minimum int, acceptRetired bool) error {
+	if endpoints == "compatibility" {
+		// Firefox Send's own key schedule, which this specification does not
+		// describe and does not version. Handled by the compatibility path.
+		return nil
+	}
+	if version == 0 {
+		// A server too old to send the field only ever produced version 1.
+		version = 1
+	}
+	switch {
+	case version > crypto.SchemeVersion:
+		return fmt.Errorf("%w (stored as version %d, this client implements %d)",
+			ErrFutureScheme, version, crypto.SchemeVersion)
+	case version < minimum && !acceptRetired:
+		return fmt.Errorf("%w (stored as version %d, this client accepts %d and newer)",
+			ErrRetiredScheme, version, minimum)
+	}
+	return nil
 }
 
 // Opened is an upload whose keys have been recovered.

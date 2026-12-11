@@ -28,15 +28,15 @@ const (
 		auth_token_hash, owner_token_hash, at_rest_key,
 		password_salt, argon2_memory_kib, argon2_iterations, argon2_parallelism,
 		size, created_at, expires_at, max_downloads, download_count, bytes_served,
-		completed_at`
+		completed_at, scheme_version`
 
 	insertUpload = `INSERT INTO uploads (
 		id, wrapped_file_key, wrap_nonce, metadata_envelope, metadata_nonce,
 		auth_token_hash, owner_token_hash, at_rest_key,
 		password_salt, argon2_memory_kib, argon2_iterations, argon2_parallelism,
 		size, created_at, expires_at, max_downloads, download_count, bytes_served,
-		completed_at
-	) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`
+		completed_at, scheme_version
+	) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`
 
 	selectUpload = `SELECT` + uploadColumns + ` FROM uploads WHERE id = ?`
 
@@ -84,6 +84,24 @@ type scannable interface {
 
 // identity leaves a query unchanged, for backends that use ? placeholders.
 func identity(query string) string { return query }
+
+// uploadValues is the argument list for insertUpload, in column order.
+//
+// One function rather than three call sites that each spell it out: the
+// placeholder count and the column list have to agree, and when they drifted
+// the failure arrived as a websocket write error in an unrelated compatibility
+// test rather than as anything mentioning a column.
+func uploadValues(u *Upload) []any {
+	salt, memory, iterations, parallelism := passwordColumns(u)
+	return []any{
+		u.ID, u.WrappedFileKey, u.WrapNonce, u.MetadataEnvelope, u.MetadataNonce,
+		u.AuthTokenHash, u.OwnerTokenHash, u.AtRestKey,
+		salt, memory, iterations, parallelism,
+		u.Size, u.CreatedAt.Unix(), nullableUnix(u.ExpiresAt),
+		u.MaxDownloads, u.DownloadCount, u.BytesServed, nullableUnix(u.CompletedAt),
+		nullableScheme(u.SchemeVersion),
+	}
+}
 
 // passwordColumns flattens optional password parameters into column values.
 func passwordColumns(u *Upload) (salt []byte, memory, iterations, parallelism any) {
