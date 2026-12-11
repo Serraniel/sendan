@@ -8,7 +8,7 @@
   // .svelte-kit, and it no longer supplies include/exclude, so the file sets are
   // stated here where they used to be inherited.
   "extends": "$app/tsconfig",
-  "include": ["src", "test", "*"],
+  "include": ["src", "test", "bench", "*"],
   // The Service Worker and its test belong to tsconfig.worker.json, which
   // checks them under a worker scope instead of this DOM one - that is what
   // SvelteKit asks for, and it is better typing besides.

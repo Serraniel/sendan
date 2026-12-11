@@ -257,6 +257,58 @@ materialised, a break in AES-GCM, by doubling the quantity of code able to
 contain the risk that materialises routinely, an implementation defect. TLS 1.3,
 Signal, age, and WireGuard each use a single well-chosen AEAD.
 
+**Re-examined 11 December 2026**, against the argument that the rate at which
+breaks are *found* is changing rather than the primitives getting weaker, and
+with the cost measured instead of assumed. The decision stands, and one of the
+reasons behind it turned out to be wrong.
+
+`web/bench/cascade.bench.ts` measures 64 MiB in this project's 64 KiB records,
+in Chromium 159 on one desktop machine. Five runs; the absolute throughput moves
+with whatever else the machine is doing, so the **ratios** are the finding and
+the per-GiB figures are only an order of magnitude:
+
+| Pass | Throughput | Per GiB | Relative |
+|---|---|---|---|
+| AES-256-GCM, once | 920-1020 MiB/s | ~1 s | 1.0x |
+| AES-256-GCM twice, independent keys | ~550 MiB/s | ~2 s | 1.7-1.9x |
+| AES-256-GCM + a WASM pass over every byte | ~330 MiB/s | ~3 s | 2.8-3.1x |
+
+(Under load every number roughly halves and the ratios hold, which is why the
+ratios are what is recorded.)
+
+**The performance argument against a cascade does not survive this.** A second
+pass costs on the order of a second per gigabyte, and a non-native second layer
+two or three. A 1 GB upload spends far longer than that on the network at any
+domestic uplink - eighty seconds at 100 Mbit/s - so an argument from speed is an
+argument about a rounding error. That argument should not be made again.
+
+What the measurement does expose is a structural problem that the original
+reasoning only gestured at. **WebCrypto offers no second AEAD family**: it has
+AES-GCM and AES-CBC, and no ChaCha20-Poly1305. So a cascade in the browser is
+one of two things:
+
+- **AES-GCM twice.** Two layers of the same primitive, defeated by the same
+  break. It buys key separation, not family diversity, which is not what a
+  cascade is for.
+- **A second cipher the client carries itself**, in JavaScript or WASM. That
+  means a new runtime dependency — the web client has exactly one today — or a
+  hand-written implementation of a stream cipher inside the client, which is
+  precisely the category of code the first paragraph is about. A
+  constant-time-sensitive primitive written here would be a far likelier cause
+  of a break than AES-GCM is.
+
+There is also a compatibility constraint, unmentioned before: the single AEAD
+is what RFC 8188 specifies and what Firefox Send interoperability requires, and
+an `ffsend` round-trip is a release gate (`docs/compatibility.md`).
+
+So the decision is reaffirmed on the code-volume and family-diversity grounds,
+with the speed argument withdrawn. **What carries the risk instead is
+agility**: §11.1 of the wire format makes the version a property of the stored
+record, so retiring AES-GCM in favour of a different AEAD is a new scheme
+version rather than a rebuild of this design — and that path is tested before it
+is needed. A cascade is a bet that a specific primitive fails; versioning is a
+bet that something will, which is the better-founded one.
+
 ### 2.6 Lessons adopted from TLS
 
 1. **One cipher suite, no negotiation.** The majority of well-known TLS
