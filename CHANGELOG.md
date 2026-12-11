@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.5.0](https://github.com/Serraniel/sendan/compare/v0.4.4...v0.5.0) (2026-12-11)
+
+
+### Features
+
+* **crypto:** assert what the trust anchor contains and that TLS stays hybrid ([0ba5cd0](https://github.com/Serraniel/sendan/commit/0ba5cd03d42a815733c3131ecbd8c9af7f09a9bb)), closes [#399](https://github.com/Serraniel/sendan/issues/399) [#400](https://github.com/Serraniel/sendan/issues/400)
+* **crypto:** publish a cryptographic bill of materials ([0168525](https://github.com/Serraniel/sendan/commit/0168525d2a060ac1604fe97f61ec5ae45021d211)), closes [#395](https://github.com/Serraniel/sendan/issues/395)
+* **crypto:** record which version of the wire format produced an upload ([1fe9dd2](https://github.com/Serraniel/sendan/commit/1fe9dd258e55973598759004a298b09ffff63785)), closes [#396](https://github.com/Serraniel/sendan/issues/396)
+
+
+### Bug Fixes
+
+* **crypto:** satisfy the linters in the CBOM tool ([47da7d6](https://github.com/Serraniel/sendan/commit/47da7d69704ee18301b7cae7055900afbcc51db2))
+
 ## [0.4.4](https://github.com/Serraniel/sendan/compare/v0.4.3...v0.4.4) (2026-12-10)
 
 
