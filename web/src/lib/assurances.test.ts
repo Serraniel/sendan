@@ -18,7 +18,7 @@ const strong: Protection = {
     recordBytes: 65536,
   },
   keySchedule: "HKDF-SHA256",
-  wrapping: "AES-KW",
+  wrapping: "AES-256-GCM",
   password: {
     function: "Argon2id",
     memoryKiB: 65536,

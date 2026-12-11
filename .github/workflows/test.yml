@@ -300,6 +300,8 @@ jobs:
       # manifest. See #260.
       - name: Assert one toolchain builds the manifest and the image
         run: ./scripts/check-toolchains.sh
+      - name: The cryptographic inventory describes this code
+        run: ./scripts/check-crypto-inventory.sh
 
       # The security scan decides pull requests with this comparison, so a
       # change to it is a change to what can reach main.

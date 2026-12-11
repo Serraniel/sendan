@@ -105,6 +105,16 @@ go run ./tools/go-sbom \
   -out "$out/sendan.spdx.json" >/dev/null
 echo "  sendan.spdx.json"
 
+# The cryptographic inventory, deterministic for the same reasons and checked
+# against the code by scripts/check-crypto-inventory.sh before it gets here.
+# It answers "which primitives, with which parameters, in which component",
+# which the SPDX document does not: that one lists modules. See #395.
+go run ./tools/cbom \
+  -version "$version" \
+  -commit "$commit" \
+  -out "$out/sendan.cbom.json" >/dev/null
+echo "  sendan.cbom.json"
+
 echo
 # One file, sorted, so two runs produce identical text and a diff between them
 # means something. The format is what sha256sum -c reads.
@@ -112,7 +122,7 @@ echo
 # The notices are checksummed with the binaries: a notice file is part of what
 # the release distributes, and a reader checking what they downloaded should not
 # have to treat it as the one unverifiable piece.
-(cd "$out" && sha256sum sendan-* THIRD-PARTY-NOTICES.txt sendan.spdx.json | sort -k2 > SHA256SUMS)
+(cd "$out" && sha256sum sendan-* THIRD-PARTY-NOTICES.txt sendan.spdx.json sendan.cbom.json | sort -k2 > SHA256SUMS)
 
 cat "$out/SHA256SUMS"
 echo
