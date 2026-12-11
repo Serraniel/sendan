@@ -51,12 +51,39 @@ if [ -z "$go_want" ]; then
   exit 1
 fi
 
-for file in .github/workflows/*.yml; do
-  while read -r version; do
-    [ "$version" = "$go_want" ] && continue
-    fail "$(printf '%s installs Go %s; go.mod names %s' "$file" "$version" "$go_want")"
-  done < <(awk -F'"' '/^ *GO_VERSION: /{print $2}' "$file")
-done
+# go.mod is the only file that may name a Go version, and the workflows hold it
+# to that: each job that needs Go reads the toolchain directive into a step
+# output and hands that to setup-go.
+#
+# That is not tidiness. bump-go-toolchain.sh runs with GITHUB_TOKEN, which
+# cannot push a change to anything under .github/workflows - that needs a
+# GitHub App's Workflows permission, and the `permissions:` key cannot grant
+# one. While each workflow carried its own GO_VERSION literal, the job could
+# resolve a new Go, rewrite all nine pins and then fail to push them, which is
+# how the Go 1.27.5 security patch went unproposed with the job red three times
+# over: #392.
+while read -r hit; do
+  [ -n "$hit" ] || continue
+  fail "$(printf '%s names a Go version; go.mod is the only place that may' "$hit")"
+done < <(grep -nE '^ *(GO_VERSION:|go-version: *.?1\.[0-9])' .github/workflows/*.yml || true)
+
+# And every setup-go is fed by such a step, so that removing the literals did
+# not quietly leave a job resolving its own Go. Counted rather than parsed:
+# this is bash, and a job with two setup-go steps would need two resolvers
+# anyway, because setup-go exports GOTOOLCHAIN=local and a second resolution
+# from go.mod would then read the go directive - the language minimum, which is
+# a different and older value - instead of the toolchain.
+resolvers=$(grep -ho 'id: toolchain' .github/workflows/*.yml | wc -l)
+setups=$(grep -ho 'actions/setup-go@' .github/workflows/*.yml | wc -l)
+if [ "$resolvers" != "$setups" ]; then
+  fail "$(printf '%s setup-go steps and %s steps reading go.mod; they have to match' \
+    "$setups" "$resolvers")"
+fi
+
+while read -r file; do
+  grep -q "sed -n 's/\^toolchain go//p'" "$file" || fail \
+    "$(printf '%s installs Go without reading go.mod toolchain directive' "$file")"
+done < <(grep -l 'actions/setup-go@' .github/workflows/*.yml)
 
 # The build stage of the container image, which produces the released binary.
 while read -r version; do

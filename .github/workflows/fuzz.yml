@@ -16,19 +16,6 @@ on:
 permissions:
   contents: read
 
-# The Go release line every job builds against.
-#
-# A line rather than an exact patch, deliberately. setup-go resolves this to the
-# newest patch release, so a standard library fix arrives without anyone editing
-# a file. Pinning the patch was tried and reverted in #117: it made continuous
-# integration build against a version with known vulnerabilities, which
-# govulncheck reported within minutes.
-#
-# The minimum the module requires is the go directive in go.mod, which is a
-# different question and a different value.
-env:
-  GO_VERSION: "1.27.5"
-
 jobs:
   fuzz:
     name: ${{ matrix.target }}
@@ -47,9 +34,18 @@ jobs:
           - { package: ./internal/blob/, target: FuzzShredderSeekRoundTrip }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # The Go version comes from go.mod's toolchain directive, the only place this
+      # project names one. Moving the pin therefore never edits a workflow file,
+      # which GITHUB_TOKEN cannot push: that needs a GitHub App's Workflows
+      # permission, and the `permissions:` key cannot grant it. See #392.
+      - id: toolchain
+        run: |
+          version=$(sed -n 's/^toolchain go//p' go.mod)
+          [ -n "$version" ] || { echo "go.mod names no toolchain directive."; exit 1; }
+          echo "version=$version" | tee -a "$GITHUB_OUTPUT"
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
-          go-version: ${{ env.GO_VERSION }}
+          go-version: ${{ steps.toolchain.outputs.version }}
 
       # Fuzzing is unbounded work, so it runs on a schedule rather than as a
       # merge gate. A pull request cannot wait on it, but nothing else explores
