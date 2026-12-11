@@ -356,6 +356,7 @@ func walk(root string, suffixes []string, visit func(path string, body []byte) e
 		if !matched {
 			return nil
 		}
+		//nolint:gosec // G304: a path WalkDir produced from this repository.
 		body, err := os.ReadFile(path)
 		if err != nil {
 			return err
@@ -377,6 +378,7 @@ func verify(inv inventory, root string) []string {
 			continue
 		}
 		for _, e := range a.Evidence {
+			//nolint:gosec // G304: a path from the inventory this repository ships.
 			body, err := os.ReadFile(filepath.Join(root, e.File))
 			if err != nil {
 				failures = append(failures, fmt.Sprintf("%s: %v", a.ID, err))
@@ -554,9 +556,13 @@ func main() {
 	encoded = append(encoded, '\n')
 
 	if *out == "" {
-		os.Stdout.Write(encoded)
+		if _, err := os.Stdout.Write(encoded); err != nil {
+			fmt.Fprintf(os.Stderr, "cbom: %v\n", err)
+			os.Exit(1)
+		}
 		return
 	}
+	//nolint:gosec // G306: a published bill of materials, deliberately not private.
 	if err := os.WriteFile(*out, encoded, 0o644); err != nil {
 		fmt.Fprintf(os.Stderr, "cbom: %v\n", err)
 		os.Exit(1)
