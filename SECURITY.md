@@ -437,6 +437,34 @@ planned.
 > checking is the published one. The second says the instance is serving the
 > published client. Neither implies the other.
 
+## Cryptographic inventory
+
+[`crypto-inventory.json`](crypto-inventory.json) lists every primitive this
+project uses: the parameters, the component, the implementation behind it, and
+whether the command line client - the trust anchor - links it. Each release
+carries it rendered as a CycloneDX 1.6 cryptographic bill of materials,
+`sendan.cbom.json`, checksummed in `SHA256SUMS` with the binaries.
+
+It is written by hand, because which parameters matter and why is a decision
+rather than something a scanner can read off the imports.
+`scripts/check-crypto-inventory.sh` is what makes it trustworthy anyway: it
+fails when a parameter the inventory states has moved in the code, when Go
+imports a cryptographic package no entry declares, and when the browser client
+names an algorithm nobody declared. The inventory cannot quietly stop being
+true.
+
+Two things it is worth reading the inventory for:
+
+- **Nine of the eleven assets are in the trust anchor**, and only one of those
+  nine is a third-party implementation: SLH-DSA, from `cloudflare/circl`.
+  Ed25519, AES, HKDF, SHA-256 and the CSPRNG all come from the Go standard
+  library.
+- **No elliptic curve other than Edwards25519 ships.** `crypto/ecdsa` appears
+  once, in the TLS proxy the browser tests need, which is never released.
+  Sigstore's bundles do rest on ECDSA, and the client deliberately does not
+  verify them - see [What these signatures do not
+  establish](#what-these-signatures-do-not-establish).
+
 ## Cryptographic design
 
 The full scheme, including the reasoning for using AES-256-GCM and for **not**

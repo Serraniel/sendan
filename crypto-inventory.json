@@ -1,0 +1,291 @@
+{
+  "schema": 1,
+  "comment": [
+    "The declared cryptographic inventory. scripts/check-crypto-inventory.sh holds",
+    "it equal to the code: every evidence string below must still be present where",
+    "it says, and every cryptographic package the code imports must be declared by",
+    "some entry here. tools/cbom renders it as the CycloneDX document shipped with",
+    "each release. Changing a parameter means changing it here too, which is the",
+    "point: the inventory cannot quietly stop being true. See #395.",
+    "",
+    "trustAnchor marks what the command line client links. That binary is what",
+    "somebody runs to check everything else, so its primitives are the ones a",
+    "break would hurt most."
+  ],
+  "assets": [
+    {
+      "id": "aes-256-gcm",
+      "name": "AES-256-GCM",
+      "primitive": "ae",
+      "family": "block cipher, authenticated",
+      "parameterSet": "256-bit key, 96-bit nonce, 128-bit tag",
+      "oid": "2.16.840.1.101.3.4.1.46",
+      "classicalSecurityLevel": 256,
+      "nistQuantumSecurityLevel": 5,
+      "functions": ["encrypt", "decrypt", "tag", "verify"],
+      "trustAnchor": true,
+      "uses": [
+        "file content, as RFC 8188 records under Content-Encoding: aes256gcm",
+        "the metadata envelope",
+        "wrapping the file key under the key-encryption key"
+      ],
+      "implementations": [
+        {"component": "internal/crypto", "platform": "go", "source": "crypto/aes and crypto/cipher, standard library"},
+        {"component": "web/src/crypto", "platform": "browser", "source": "WebCrypto SubtleCrypto"}
+      ],
+      "goPackages": ["crypto/aes", "crypto/cipher"],
+      "webTokens": ["AES-GCM"],
+      "evidence": [
+        {"file": "internal/crypto/keys.go", "contains": "NonceSize      = 12"},
+        {"file": "internal/crypto/keys.go", "contains": "TagSize = 16"},
+        {"file": "internal/crypto/wrap.go", "contains": "cipher.NewGCM(block)"},
+        {"file": "internal/crypto/content.go", "contains": "Content-Encoding: aes256gcm"},
+        {"file": "web/src/crypto/content.ts", "contains": "AES-GCM"},
+        {"file": "web/src/crypto/wrap.ts", "contains": "AES-GCM"}
+      ],
+      "note": "One suite, no negotiation: internal/crypto/doc.go forbids accepting an algorithm as a parameter. Whether a single cipher is enough on its own is #401."
+    },
+    {
+      "id": "hkdf-sha256",
+      "name": "HKDF-SHA-256",
+      "primitive": "kdf",
+      "family": "extract-and-expand KDF",
+      "parameterSet": "SHA-256, 32-byte outputs, file identifier as salt",
+      "oid": "1.2.840.113549.1.9.16.3.28",
+      "classicalSecurityLevel": 256,
+      "nistQuantumSecurityLevel": 5,
+      "functions": ["keyderive"],
+      "trustAnchor": true,
+      "uses": [
+        "the whole key schedule: key-encryption key, metadata key, auth token",
+        "content key and nonce base"
+      ],
+      "implementations": [
+        {"component": "internal/crypto", "platform": "go", "source": "crypto/hkdf, standard library"},
+        {"component": "web/src/crypto", "platform": "browser", "source": "WebCrypto SubtleCrypto"}
+      ],
+      "goPackages": ["crypto/hkdf"],
+      "webTokens": ["HKDF"],
+      "evidence": [
+        {"file": "internal/crypto/keys.go", "contains": "hkdf.Extract(sha256.New, ikm, fileID)"},
+        {"file": "internal/crypto/keys.go", "contains": "labelWrapping = \"sendan/v1/kek\""},
+        {"file": "internal/crypto/keys.go", "contains": "labelMetadata = \"sendan/v1/metadata\""},
+        {"file": "internal/crypto/keys.go", "contains": "labelAuth     = \"sendan/v1/auth\""},
+        {"file": "web/src/crypto/keys.ts", "contains": "HKDF"}
+      ],
+      "note": "The v1 in each label is the version of the scheme. Retiring a primitive means new labels, not an edit here, and nothing in the format announces which version produced a link: #396."
+    },
+    {
+      "id": "argon2id",
+      "name": "Argon2id",
+      "primitive": "kdf",
+      "family": "memory-hard password KDF",
+      "parameterSet": "m=65536 KiB, t=3, p=1, 16-byte salt",
+      "classicalSecurityLevel": 256,
+      "nistQuantumSecurityLevel": 5,
+      "functions": ["keyderive"],
+      "trustAnchor": true,
+      "uses": ["stretching an upload password before it enters the key schedule"],
+      "implementations": [
+        {"component": "internal/crypto", "platform": "go", "source": "golang.org/x/crypto/argon2"},
+        {"component": "web/src/crypto", "platform": "browser", "source": "hash-wasm"}
+      ],
+      "goPackages": ["golang.org/x/crypto/argon2"],
+      "webTokens": ["argon2id"],
+      "evidence": [
+        {"file": "internal/crypto/password.go", "contains": "DefaultMemoryKiB   uint32 = 64 * 1024"},
+        {"file": "internal/crypto/password.go", "contains": "DefaultIterations  uint32 = 3"},
+        {"file": "internal/crypto/password.go", "contains": "DefaultParallelism uint8  = 1"},
+        {"file": "internal/crypto/password.go", "contains": "PasswordSaltSize = 16"},
+        {"file": "web/src/crypto/password.ts", "contains": "argon2id"}
+      ],
+      "note": "Two implementations of one function, which is why the parameters are in the wire format rather than compiled in: the browser's implementation refuses parameters it cannot afford."
+    },
+    {
+      "id": "sha-256",
+      "name": "SHA-256",
+      "primitive": "hash",
+      "family": "SHA-2",
+      "parameterSet": "256-bit digest",
+      "oid": "2.16.840.1.101.3.4.2.1",
+      "classicalSecurityLevel": 128,
+      "nistQuantumSecurityLevel": 5,
+      "functions": ["digest"],
+      "trustAnchor": true,
+      "uses": [
+        "hashing auth and owner tokens before storage",
+        "the hash underneath HKDF and HMAC",
+        "release checksums, in SHA256SUMS"
+      ],
+      "implementations": [
+        {"component": "internal/crypto, internal/signature, internal/compat", "platform": "go", "source": "crypto/sha256, standard library"},
+        {"component": "web/src/crypto", "platform": "browser", "source": "WebCrypto SubtleCrypto"}
+      ],
+      "goPackages": ["crypto/sha256"],
+      "webTokens": ["SHA-256"],
+      "evidence": [
+        {"file": "internal/crypto/keys.go", "contains": "sha256.Sum256(authToken)"},
+        {"file": "internal/crypto/keys.go", "contains": "sha256.Sum256(ownerToken)"},
+        {"file": "web/src/crypto/keys.ts", "contains": "SHA-256"}
+      ],
+      "note": "A quantum computer costs a hash function half its collision resistance, which leaves SHA-256 at 128 bits. Signature families are the exposed part of this project, not its hashes."
+    },
+    {
+      "id": "hmac-sha256",
+      "name": "HMAC-SHA-256",
+      "primitive": "mac",
+      "family": "keyed hash",
+      "parameterSet": "SHA-256",
+      "oid": "1.2.840.113549.2.9",
+      "classicalSecurityLevel": 256,
+      "nistQuantumSecurityLevel": 5,
+      "functions": ["tag", "verify"],
+      "trustAnchor": false,
+      "uses": [
+        "Firefox Send compatibility: download tokens, request authenticators",
+        "constant-time comparison of presented tokens"
+      ],
+      "implementations": [
+        {"component": "internal/compat", "platform": "go", "source": "crypto/hmac, standard library"}
+      ],
+      "goPackages": ["crypto/hmac"],
+      "webTokens": [],
+      "evidence": [
+        {"file": "internal/compat/auth.go", "contains": "hmac.New(sha256.New, authKey)"},
+        {"file": "internal/compat/download.go", "contains": "hmac.New(sha256.New, atRestKey)"}
+      ],
+      "note": "Present because Send's protocol specifies it. Sendan's own scheme authenticates with AEAD tags and HKDF-derived tokens instead."
+    },
+    {
+      "id": "ed25519",
+      "name": "Ed25519",
+      "primitive": "signature",
+      "family": "elliptic curve, Edwards25519",
+      "parameterSet": "Ed25519, minisign's prehashed form",
+      "oid": "1.3.101.112",
+      "classicalSecurityLevel": 128,
+      "nistQuantumSecurityLevel": 0,
+      "functions": ["verify"],
+      "trustAnchor": true,
+      "uses": ["verifying the release manifest, in minisign's format"],
+      "implementations": [
+        {"component": "internal/signature", "platform": "go", "source": "crypto/ed25519, standard library"}
+      ],
+      "goPackages": ["crypto/ed25519"],
+      "webTokens": [],
+      "evidence": [
+        {"file": "internal/signature/minisign.go", "contains": "crypto/ed25519"},
+        {"file": "cmd/sendan-cli/verify.go", "contains": "A release must satisfy both."}
+      ],
+      "note": "Quantum security level 0 is not a defect here: a release must satisfy this signature AND the SLH-DSA one, so this half falling leaves the other standing. See cmd/sendan-cli/verify.go:40."
+    },
+    {
+      "id": "blake2b-512",
+      "name": "BLAKE2b-512",
+      "primitive": "hash",
+      "family": "BLAKE2",
+      "parameterSet": "512-bit digest",
+      "classicalSecurityLevel": 256,
+      "nistQuantumSecurityLevel": 5,
+      "functions": ["digest"],
+      "trustAnchor": true,
+      "uses": ["prehashing the signed content, as minisign's format requires"],
+      "implementations": [
+        {"component": "internal/signature", "platform": "go", "source": "golang.org/x/crypto/blake2b"}
+      ],
+      "goPackages": ["golang.org/x/crypto/blake2b"],
+      "webTokens": [],
+      "evidence": [
+        {"file": "internal/signature/minisign.go", "contains": "blake2b.Sum512(content)"}
+      ],
+      "note": "Dictated by minisign's file format, not chosen independently: the files this project writes are the files minisign -Vm reads."
+    },
+    {
+      "id": "slh-dsa-sha2-128s",
+      "name": "SLH-DSA-SHA2-128s",
+      "primitive": "signature",
+      "family": "hash-based, stateless (SPHINCS+), FIPS 205",
+      "parameterSet": "SHA2-128s",
+      "classicalSecurityLevel": 128,
+      "nistQuantumSecurityLevel": 1,
+      "functions": ["verify"],
+      "trustAnchor": true,
+      "uses": ["verifying the release manifest alongside Ed25519, both required"],
+      "implementations": [
+        {"component": "internal/signature, tools/pq-sign", "platform": "go", "source": "github.com/cloudflare/circl/sign/slhdsa"}
+      ],
+      "goPackages": ["github.com/cloudflare/circl/sign/slhdsa"],
+      "webTokens": [],
+      "evidence": [
+        {"file": "internal/signature/slhdsa.go", "contains": "pqAlgorithm = \"SLH-DSA-SHA2-128s\""},
+        {"file": "internal/signature/slhdsa.go", "contains": "const pqParams = slhdsa.SHA2_128s"}
+      ],
+      "note": "Hash-based rather than lattice-based, which is why the lattice results published on 30 November 2026 do not reach it. The only third-party cryptographic implementation in the trust anchor: Ed25519, AES, HKDF and SHA-256 all come from the standard library, this one does not. That asymmetry is the subject of #400."
+    },
+    {
+      "id": "csprng",
+      "name": "Operating system CSPRNG",
+      "primitive": "drbg",
+      "family": "platform random source",
+      "parameterSet": "getrandom(2) or the platform equivalent",
+      "functions": ["generate"],
+      "trustAnchor": true,
+      "uses": ["file keys, link secrets, nonce bases, Argon2id salts"],
+      "implementations": [
+        {"component": "internal/crypto", "platform": "go", "source": "crypto/rand, standard library"},
+        {"component": "web/src/crypto", "platform": "browser", "source": "Crypto.getRandomValues"}
+      ],
+      "goPackages": ["crypto/rand"],
+      "webTokens": ["getRandomValues"],
+      "evidence": [
+        {"file": "internal/crypto/password.go", "contains": "randomBytes(PasswordSaltSize)"}
+      ],
+      "note": "Every secret in the scheme is randomly generated rather than derived from something guessable, so this is load-bearing for all of it."
+    },
+    {
+      "id": "tls",
+      "name": "TLS",
+      "primitive": "other",
+      "family": "transport protocol",
+      "parameterSet": "whatever the operator's terminating proxy negotiates; the Go client takes the toolchain default, which includes the hybrid X25519MLKEM768 group",
+      "functions": ["keyagree", "encrypt", "decrypt"],
+      "trustAnchor": true,
+      "uses": ["transport for the CLI and the browser; Sendan does not terminate TLS itself"],
+      "implementations": [
+        {"component": "cmd/sendan-cli", "platform": "go", "source": "crypto/tls defaults, no CurvePreferences set"}
+      ],
+      "goPackages": ["crypto/tls"],
+      "webTokens": [],
+      "evidence": [],
+      "evidenceNote": "Declared with no evidence string on purpose: what matters here is an absence - nothing in this repository pins CurvePreferences, so the hybrid group stays available. Asserting that absence is #399.",
+      "note": "End-to-end encryption means TLS is not what protects file contents. It still protects link secrets in transit and the integrity of what the browser loads."
+    },
+    {
+      "id": "ecdsa-p256-test-only",
+      "name": "ECDSA P-256",
+      "primitive": "signature",
+      "family": "elliptic curve, NIST P-256",
+      "parameterSet": "P-256, SHA-256",
+      "oid": "1.2.840.10045.4.3.2",
+      "classicalSecurityLevel": 128,
+      "nistQuantumSecurityLevel": 0,
+      "functions": ["sign", "verify"],
+      "trustAnchor": false,
+      "shipped": false,
+      "uses": ["a self-signed certificate for the TLS proxy the browser tests need"],
+      "implementations": [
+        {"component": "tools/e2e-tlsproxy", "platform": "go", "source": "crypto/ecdsa, crypto/elliptic, crypto/x509"}
+      ],
+      "goPackages": ["crypto/ecdsa", "crypto/elliptic", "crypto/x509", "crypto/x509/pkix"],
+      "webTokens": [],
+      "evidence": [
+        {"file": "tools/e2e-tlsproxy/main.go", "contains": "crypto/ecdsa"}
+      ],
+      "note": "The only elliptic curve other than Edwards25519 anywhere in the project, and it never ships: tools/ are built for the project's own use. Sigstore's bundles do rest on ECDSA, but the CLI does not verify them and does not link anything that would - see #398."
+    }
+  ],
+  "nonPrimitivePackages": [
+    {"package": "crypto/subtle", "reason": "constant-time comparison, not a primitive"},
+    {"package": "crypto", "reason": "the crypto.Hash and crypto.Signer interfaces"}
+  ]
+}
