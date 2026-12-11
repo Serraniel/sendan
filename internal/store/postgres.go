@@ -94,14 +94,7 @@ func (p *Postgres) Create(ctx context.Context, u *Upload) error {
 	if err := validate(u); err != nil {
 		return err
 	}
-	salt, memory, iterations, parallelism := passwordColumns(u)
-
-	_, err := p.db.ExecContext(ctx, rebind(insertUpload),
-		u.ID, u.WrappedFileKey, u.WrapNonce, u.MetadataEnvelope, u.MetadataNonce,
-		u.AuthTokenHash, u.OwnerTokenHash, u.AtRestKey,
-		salt, memory, iterations, parallelism,
-		u.Size, u.CreatedAt.Unix(), nullableUnix(u.ExpiresAt), u.MaxDownloads, u.DownloadCount, u.BytesServed, nullableUnix(u.CompletedAt),
-	)
+	_, err := p.db.ExecContext(ctx, rebind(insertUpload), uploadValues(u)...)
 	if err != nil {
 		var pgErr *pgconn.PgError
 		if errors.As(err, &pgErr) && pgErr.Code == uniqueViolation {

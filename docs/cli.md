@@ -173,6 +173,7 @@ is the key, and a link that arrives truncated cannot be repaired by anybody.
 | | |
 |---|---|
 | `-o <path>` | write here instead of the name the sender chose |
+| `--accept-retired-scheme` | open a file stored in a wire format version this client has stopped accepting |
 | `-o -` | write to standard output |
 
 ```sh
@@ -183,6 +184,23 @@ A protected file prompts for the password, or takes `SENDAN_PASSWORD`. The file
 is written under a temporary name and renamed only once it has passed its
 integrity check, so an interrupted download never leaves something that looks
 like the file.
+
+### A retired format
+
+Every upload records the wire format version that produced it, and a client
+either implements that version or refuses — there is no negotiation, no
+detection and no trying one to see (spec §11). Two refusals are possible, and
+both are told apart from a wrong password, which is reported identically to a
+damaged file on purpose:
+
+- **Stored in a newer version than this client implements.** Update the client.
+- **Stored in a version this client no longer accepts**, because something it
+  relied on was retired. `--accept-retired-scheme` opens it anyway, for the case
+  that matters: recovering your own data. Re-upload it afterwards, so the copy
+  that remains is in the current format.
+
+Refusing by default is the point. A client that quietly opened a retired format
+would leave nobody with a reason to stop using it.
 
 ## Checking an instance
 

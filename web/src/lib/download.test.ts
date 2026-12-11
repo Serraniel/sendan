@@ -11,6 +11,7 @@ import {
   newFileKey,
   newLinkSecret,
   newPasswordParams,
+  SCHEME_VERSION,
   sealMetadata,
   wrapFileKey,
 } from "../crypto/index.js";
@@ -24,6 +25,7 @@ import {
   fetchMetadata,
   openUpload,
   parseMetadata,
+  refuseUnsupportedScheme,
   type UploadMetadata,
 } from "./download.js";
 import { downloadLink, parseLink, toBase64Url } from "./link.js";
@@ -77,6 +79,7 @@ async function anUpload(
     metadataEnvelope: toBase64Url(sealed.envelope),
     metadataNonce: toBase64Url(sealed.nonce),
     passwordRequired: params !== null,
+    schemeVersion: SCHEME_VERSION,
   };
   if (params !== null) {
     body.kdf = {
@@ -763,5 +766,70 @@ describe("uploads made through the compatibility endpoints", () => {
     const { endpoints, ...rest } = compatible;
     void endpoints;
     expect(parseMetadata(rest)).toBeNull();
+  });
+});
+
+describe("the wire format version", () => {
+  it("reads the version the instance states", async () => {
+    const upload = await anUpload(filled(10));
+    expect(upload.metadata.schemeVersion).toBe(SCHEME_VERSION);
+  });
+
+  it("treats an instance too old to state one as version 1", async () => {
+    const upload = await anUpload(filled(10));
+    const { schemeVersion: _omitted, ...withoutVersion } = upload.body;
+    const parsed = parseMetadata(withoutVersion) as UploadMetadata;
+
+    expect(parsed.schemeVersion).toBe(0);
+    // Zero means "the instance said nothing", and such an instance only ever
+    // produced version 1, so it opens rather than being refused.
+    expect(() => refuseUnsupportedScheme(parsed)).not.toThrow();
+  });
+
+  it("refuses a version it does not implement, before deriving anything", async () => {
+    const upload = await anUpload(filled(10));
+    const parsed = parseMetadata({
+      ...upload.body,
+      schemeVersion: SCHEME_VERSION + 1,
+    }) as UploadMetadata;
+
+    try {
+      refuseUnsupportedScheme(parsed);
+      expect.unreachable("a future version was accepted");
+    } catch (error) {
+      expect(error).toBeInstanceOf(DownloadError);
+      expect((error as DownloadError).fault).toBe("scheme-future");
+    }
+  });
+
+  it("rejects a version that is not a whole number", async () => {
+    const upload = await anUpload(filled(10));
+    for (const value of [1.5, "1", {}, true]) {
+      expect(parseMetadata({ ...upload.body, schemeVersion: value })).toBeNull();
+    }
+  });
+
+  it("does not version a compatibility upload, which has its own schedule", async () => {
+    const parsed = parseMetadata({
+      id: "AAAABBBBCCCCDDDDEEEEFF",
+      passwordRequired: false,
+      endpoints: "compatibility",
+    }) as UploadMetadata;
+
+    expect(parsed.endpoints).toBe("compatibility");
+    expect(() => refuseUnsupportedScheme(parsed)).not.toThrow();
+  });
+
+  it("says something different from a wrong password or a damaged file", () => {
+    // A wrong password and a damaged container are reported identically on
+    // purpose. A version mismatch is public, and must not be folded into that
+    // pair: somebody with an out-of-date client should not be told to doubt
+    // their password.
+    const forVersions = [explain("scheme-future"), explain("scheme-retired")];
+    for (const text of forVersions) {
+      expect(text).not.toBe(explain("password-wrong"));
+      expect(text).not.toBe(explain("damaged"));
+      expect(text.length).toBeGreaterThan(40);
+    }
   });
 });

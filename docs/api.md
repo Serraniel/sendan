@@ -160,6 +160,7 @@ Everything a client needs before deciding whether to download.
   "metadataEnvelope": "…",
   "metadataNonce": "…",
   "passwordRequired": true,
+  "schemeVersion": 1,
   "kdf": { "salt": "…", "memoryKiB": 65536, "iterations": 3, "parallelism": 1 },
   "expiresAt": "2026-08-07T12:00:00Z",
   "downloadsRemaining": 2
@@ -168,6 +169,14 @@ Everything a client needs before deciding whether to download.
 
 `kdf` is absent when no password is set. `expiresAt` is absent when the upload
 never expires, and `downloadsRemaining` when there is no limit.
+
+`schemeVersion` is the wire format version that produced the upload, from the
+stored record. It is a statement, not an offer: a client reads it before
+deriving anything and either implements that version or refuses — there is no
+negotiation, no detection and no trial decryption (spec §11.1). It is absent for
+an upload made through the compatibility endpoints, which are not described by
+this project's specification, and absent from an instance older than the field,
+which only ever produced version 1.
 
 **Unauthenticated, and necessarily so:** the download token derives from the same
 key schedule as everything else, so producing one requires the password — while

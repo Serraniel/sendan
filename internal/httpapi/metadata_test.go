@@ -19,6 +19,7 @@ import (
 	"time"
 
 	"github.com/Serraniel/sendan/internal/blob"
+	"github.com/Serraniel/sendan/internal/crypto"
 	"github.com/Serraniel/sendan/internal/logging"
 	"github.com/Serraniel/sendan/internal/ratelimit"
 	"github.com/Serraniel/sendan/internal/store"
@@ -117,6 +118,9 @@ func (h *apiHarness) put(t *testing.T, u *store.Upload) {
 	t.Helper()
 	if u.ID == "" {
 		u.ID = testID
+	}
+	if u.SchemeVersion == 0 {
+		u.SchemeVersion = crypto.SchemeVersion
 	}
 	if u.WrappedFileKey == nil {
 		u.WrappedFileKey = bytes.Repeat([]byte{0x01}, 48)
@@ -575,5 +579,50 @@ func TestMetadataNamesTheProtocolThatProducedTheUpload(t *testing.T) {
 	compatible := newMetadataResponse(&upload.PublicMetadata{ID: "x", Compatibility: true})
 	if compatible.Endpoints != "compatibility" {
 		t.Errorf("endpoints = %q, want \"compatibility\"", compatible.Endpoints)
+	}
+}
+
+// A client has to know which key schedule applies before it derives anything,
+// and the only authority on that is the stored record (spec §11). Publishing
+// the version discloses nothing: it is the same for every upload of an era, and
+// an instance already answers this endpoint unauthenticated.
+func TestMetadataStatesTheSchemeVersion(t *testing.T) {
+	h := newAPIHarness(t)
+	h.put(t, &store.Upload{})
+
+	_, m := h.get(t, "/api/uploads/"+testID+"/metadata")
+	if m.SchemeVersion != crypto.SchemeVersion {
+		t.Errorf("schemeVersion %d, want %d", m.SchemeVersion, crypto.SchemeVersion)
+	}
+}
+
+// A compatibility upload is in another protocol's format, which this
+// specification does not describe and does not version. Claiming version 1 for
+// it would say this project's key schedule applies, and it does not.
+//
+// Built from the descriptor rather than through the store, because the store
+// refuses an envelope-less upload on the native path by design: a compatibility
+// upload is created through its own call, and what is under test here is the
+// mapping, which is where the decision lives.
+func TestACompatibilityUploadStatesNoSchemeVersion(t *testing.T) {
+	res := newMetadataResponse(&upload.PublicMetadata{
+		ID:            testID,
+		Compatibility: true,
+		SchemeVersion: 0,
+	})
+
+	if res.SchemeVersion != 0 {
+		t.Errorf("schemeVersion %d on a compatibility upload", res.SchemeVersion)
+	}
+	if res.Endpoints != "compatibility" {
+		t.Errorf("endpoints %q, want compatibility", res.Endpoints)
+	}
+
+	body, err := json.Marshal(res)
+	if err != nil {
+		t.Fatalf("marshal: %v", err)
+	}
+	if strings.Contains(string(body), "schemeVersion") {
+		t.Errorf("the field is present rather than omitted:\n%s", body)
 	}
 }

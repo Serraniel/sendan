@@ -15,6 +15,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Serraniel/sendan/internal/crypto"
 	"github.com/Serraniel/sendan/internal/store"
 )
 
@@ -61,6 +62,7 @@ func anUpload(t *testing.T, id string, atRest []byte) *store.Upload {
 		WrapNonce:        bytes.Repeat([]byte{4}, 12),
 		MetadataEnvelope: []byte("envelope"),
 		MetadataNonce:    bytes.Repeat([]byte{5}, 12),
+		SchemeVersion:    crypto.SchemeVersion,
 		CreatedAt:        time.Now().UTC().Truncate(time.Second),
 		ExpiresAt:        time.Now().UTC().Add(time.Hour).Truncate(time.Second),
 		MaxDownloads:     1,

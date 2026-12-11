@@ -44,6 +44,17 @@ type metadataResponse struct {
 	PasswordRequired bool       `json:"passwordRequired"`
 	KDF              *kdfParams `json:"kdf,omitempty"`
 
+	// SchemeVersion is the wire format version that produced this upload, so a
+	// client knows which key schedule applies before it derives anything. It
+	// is a statement, not an offer: a client that does not implement the
+	// version refuses, rather than negotiating or trying one (spec §11).
+	//
+	// Omitted for a compatibility upload, which is not in this specification.
+	// A client that receives no version from a server too old to send one
+	// treats a native upload as version 1, which is what such a server only
+	// ever produced.
+	SchemeVersion int `json:"schemeVersion,omitempty"`
+
 	// Endpoints names the protocol that produced this upload, so a client can
 	// say which protections actually applied. Omitted for a native upload
 	// rather than sent as a default, so a client that does not know the field
@@ -67,6 +78,7 @@ func newMetadataResponse(m *upload.PublicMetadata) metadataResponse {
 		MetadataEnvelope: enc(m.MetadataEnvelope),
 		MetadataNonce:    enc(m.MetadataNonce),
 		PasswordRequired: m.Password != nil,
+		SchemeVersion:    m.SchemeVersion,
 	}
 
 	if m.Compatibility {

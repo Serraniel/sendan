@@ -302,6 +302,7 @@ The server stores, per upload, and learns nothing else:
 | `ownerTokenHash` | §8.2 |
 | `passwordRequired` | boolean |
 | `pwSalt`, Argon2id parameters | present only when `passwordRequired` |
+| `schemeVersion` | the version of this specification that produced the upload; §11 |
 | expiry deadline, download count and limit | §3 of `docs/design.md` |
 | bytes served | §4.4 of `docs/design.md`; the download count is derived from it |
 | per-file server-side key | crypto-shredding; see `docs/design.md` §3 |
@@ -309,6 +310,13 @@ The server stores, per upload, and learns nothing else:
 `passwordRequired`, `pwSalt`, and the Argon2id parameters are necessarily
 public: a client must know them before it can derive anything. They disclose
 only that a password exists.
+
+`schemeVersion` is public for the same reason and discloses less: it is the same
+for every upload of an era. It is **absent** for an upload made through
+compatibility endpoints, which are outside this specification (§10) and are not
+versioned by it. A server that predates this field only ever produced version 1,
+so a client that receives no version for an upload in this format treats it as
+version 1.
 
 ## 10. URL format
 
@@ -334,6 +342,35 @@ a **new version**: increment the label suffix and publish an updated document.
 Implementations must not attempt to negotiate, detect, or fall back to another
 version. A server may support several versions simultaneously; which one applies
 is determined by the stored record, never by client-supplied input.
+
+### 11.1 What implementations must do
+
+The rule above presupposes that the record states a version, which §9 now
+requires as `schemeVersion`.
+
+1. A server **must** record, against every upload in this format, the version
+   that produced it, and **must** record only a version it implements.
+2. A client **must** read that version before deriving any key, and **must**
+   either implement it or refuse. Refusing is a complete outcome: there is no
+   fallback, and in particular **no trial decryption**. Deriving under one
+   version's labels to see whether it works is forbidden, whether or not it
+   would reveal anything, because an implementation permitted to try is an
+   implementation whose version is decided by what succeeds.
+3. A client **must** report a version it cannot open distinctly from a failure
+   to decrypt. §13 invariant 5 requires a wrong password and a damaged container
+   to be indistinguishable from each other; a version mismatch is public and is
+   not part of that pair. Reporting it as either would tell somebody with an
+   out-of-date client to doubt their password or their link.
+4. A client **may** open a version it has otherwise stopped accepting when its
+   operator explicitly asks, so that data in a retired format can still be
+   recovered. It **must not** do so by default, and it **must not** use such a
+   mechanism to reach a version it does not implement.
+
+A client cannot be downgraded by a server that states an older version, because
+the only thing an older version obtains is a refusal. Nor can a wrong version
+produce a weaker success: the version's labels are inputs to the key schedule
+(§4), so deriving under the wrong one yields keys that fail authentication
+rather than keys that decrypt.
 
 ## 12. Test vectors
 

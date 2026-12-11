@@ -7,6 +7,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"github.com/Serraniel/sendan/internal/crypto"
 	"io/fs"
 	"path/filepath"
 	"strings"
@@ -35,6 +36,7 @@ func sample(id string) *Upload {
 		AuthTokenHash:    bytes.Repeat([]byte{0x05}, 32),
 		OwnerTokenHash:   bytes.Repeat([]byte{0x06}, 32),
 		AtRestKey:        bytes.Repeat([]byte{0x07}, 32),
+		SchemeVersion:    crypto.SchemeVersion,
 		Size:             1024,
 		CreatedAt:        time.Now().UTC().Truncate(time.Second),
 		// Complete by default: an incomplete upload is unreachable, so a

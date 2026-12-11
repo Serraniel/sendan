@@ -38,6 +38,11 @@ type PublicMetadata struct {
 	// disclose only that a password exists. See spec §9.
 	Password *store.PasswordParams
 
+	// SchemeVersion is the wire format version that produced this upload, and
+	// zero for a compatibility upload, which has its own key schedule and is
+	// outside this specification.
+	SchemeVersion int
+
 	// ExpiresAt is zero when the upload never expires.
 	ExpiresAt time.Time
 
@@ -83,6 +88,7 @@ func (s *Service) Metadata(ctx context.Context, id string) (*PublicMetadata, err
 		MetadataEnvelope: u.MetadataEnvelope,
 		MetadataNonce:    u.MetadataNonce,
 		Password:         u.Password,
+		SchemeVersion:    u.SchemeVersion,
 		ExpiresAt:        u.ExpiresAt,
 		MaxDownloads:     u.MaxDownloads,
 		DownloadCount:    u.DownloadCount,

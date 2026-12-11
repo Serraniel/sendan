@@ -85,6 +85,7 @@ Options for up:
 
 Options for down:
   -o <path>               write here instead; "-" means stdout
+  --accept-retired-scheme open a file stored in a format no longer accepted
 
 Options for delete:
   --token-file <path>     read the owner token from a file instead of asking
@@ -295,6 +296,7 @@ func describeProtection(opts client.UploadOptions) string {
 
 func down(ctx context.Context, args []string) error {
 	var raw, out string
+	var acceptRetired bool
 	for i := 0; i < len(args); i++ {
 		switch args[i] {
 		case "-o":
@@ -302,6 +304,11 @@ func down(ctx context.Context, args []string) error {
 			if out, err = value(args, &i, "-o"); err != nil {
 				return err
 			}
+		case "--accept-retired-scheme":
+			// Deliberately long, and deliberately not abbreviated: it opens a
+			// file stored in a format this client has stopped accepting, which
+			// is a thing to choose rather than to type by habit.
+			acceptRetired = true
 		default:
 			if strings.HasPrefix(args[i], "-") && args[i] != "-" {
 				return fmt.Errorf("unknown option %q", args[i])
@@ -321,9 +328,16 @@ func down(ctx context.Context, args []string) error {
 		return err
 	}
 
-	c := &client.Client{Origin: link.Origin}
+	c := &client.Client{Origin: link.Origin, AcceptRetiredScheme: acceptRetired}
 	published, err := c.Describe(ctx, link.ID())
 	if err != nil {
+		if errors.Is(err, client.ErrRetiredScheme) {
+			return fmt.Errorf("%w\n"+
+				"  The format it was stored in is no longer accepted, usually because\n"+
+				"  something it relies on was retired. If this is your own file and you\n"+
+				"  need it back, --accept-retired-scheme opens it anyway; re-upload it\n"+
+				"  afterwards, so the copy that remains is in the current format", err)
+		}
 		return err
 	}
 
