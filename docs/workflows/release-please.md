@@ -106,3 +106,16 @@ request's own title must not look like one.
 Usually a malformed commit subject that reached `main`, or insufficient token
 permissions. No release is produced until the release pull request is merged, so
 a failure here delays a release rather than corrupting one.
+
+## The approval the release still needs
+
+A release pull request that `github-actions[bot]` opens has its workflow runs
+held as `action_required`, so it sits `BLOCKED` with **zero** checks and nothing
+failing - and the gate re-arms every time release-please recomputes the pull
+request. That is the one manual step left in a release, against the rule that
+there should be none, and it is #366.
+
+This workflow already takes a GitHub App token when one is configured, which is
+a different identity and is not gated. [release-bot-app](release-bot-app.md) is
+what to create; until it exists, the step is skipped and the ambient token is
+used, which is the behaviour described above.

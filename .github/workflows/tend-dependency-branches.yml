@@ -45,14 +45,33 @@ jobs:
       contents: write
       pull-requests: read
     steps:
+      # A push made with GITHUB_TOKEN starts no workflow run at all - GitHub's
+      # loop prevention, and deliberate. So the commit this job adds to a
+      # dependency branch has no checks, and a pull request whose required
+      # checks never ran cannot merge: #342 waited a day for a person to nudge
+      # it. A push authenticated as a GitHub App does start one. See #365.
+      #
+      # Optional on purpose, as in release-please.yml: with no app configured
+      # this is the ambient token and the job behaves exactly as it does today,
+      # which is to say it still needs the nudge.
+      - id: app
+        if: ${{ vars.RELEASE_BOT_APP_ID != '' }}
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          app-id: ${{ vars.RELEASE_BOT_APP_ID }}
+          private-key: ${{ secrets.RELEASE_BOT_PRIVATE_KEY }}
+
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           # Every branch, since the script moves between them.
           fetch-depth: 0
+          # What the script's `git push` will authenticate as, which is what
+          # decides whether the push starts a workflow run.
+          token: ${{ steps.app.outputs.token || github.token }}
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: ${{ env.NODE_VERSION }}
       - name: Regenerate and push where it differs
         env:
-          GH_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ steps.app.outputs.token || github.token }}
         run: ./scripts/tend-dependency-branches.sh "${{ inputs.pull-request }}"

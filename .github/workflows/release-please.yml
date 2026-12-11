@@ -31,8 +31,30 @@ jobs:
       # single-package mode, in which there is nowhere to say that this project
       # is pre-1.0. The manifest is also what stops a first release defaulting
       # to 1.0.0 — see docs/workflows/release-please.md.
+      # A pull request that github-actions[bot] opens has its workflow runs held
+      # as `action_required` - the repository's fork-pr-contributor-approval
+      # policy is `first_time_contributors`, and the bot is caught by it. Nine
+      # required checks then do not exist, so the release pull request sits
+      # BLOCKED with nothing failing, which is the hardest stall to notice.
+      #
+      # A GitHub App installation is a different identity and is not gated, so
+      # the release pull request's checks run by themselves. See #366.
+      #
+      # Optional on purpose: with no app configured this step is skipped and the
+      # action falls back to the ambient token, which is exactly today's
+      # behaviour. Nothing here breaks while the app does not exist, and nothing
+      # needs changing when it does - two repository settings and it is live.
+      - id: app
+        if: ${{ vars.RELEASE_BOT_APP_ID != '' }}
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          app-id: ${{ vars.RELEASE_BOT_APP_ID }}
+          private-key: ${{ secrets.RELEASE_BOT_PRIVATE_KEY }}
+
       - uses: googleapis/release-please-action@45996ed1f6d02564a971a2fa1b5860e934307cf7 # v5.0.0
         id: release
+        with:
+          token: ${{ steps.app.outputs.token || github.token }}
 
   # Called rather than left to the tag, because a tag pushed with GITHUB_TOKEN
   # starts no workflow: GitHub refuses that so a workflow cannot start itself,

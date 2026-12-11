@@ -18,7 +18,12 @@ describing what it is for, when it runs, and what a failure means.
 | [registry-prune](registry-prune.md) | weekly, manual | n/a |
 | [dependabot](dependabot.md) | schedule (config, not a workflow) | n/a |
 | [tend-dependency-branches](tend-dependency-branches.md) | every six hours, manual | n/a |
-| [bump-go-toolchain](bump-go-toolchain.md) | daily, manual | n/a |
+
+[release-bot-app](release-bot-app.md) is not a workflow. It is the one piece of
+setup `release-please` and `tend-dependency-branches` are waiting on: a GitHub
+App, without which each of those two jobs needs a person to nudge it (#365,
+#366). Both already take the app's token when it exists and fall back to the
+ambient one when it does not.
 
 ## Conventions
 
