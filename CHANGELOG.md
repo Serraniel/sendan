@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.5.1](https://github.com/Serraniel/sendan/compare/v0.5.0...v0.5.1) (2026-12-14)
+
+
+### Bug Fixes
+
+* **deps:** regenerate the notices for @sveltejs/kit ([d154814](https://github.com/Serraniel/sendan/commit/d15481409b1c81e1d671f3cdb453800518af719e))
+* **deps:** regenerate the notices for golang.org/x/crypto, golang.org/x/net, golang.org/x/sys and 2 more ([a44d424](https://github.com/Serraniel/sendan/commit/a44d4248aff4e384c22704e687985fde79c97446))
+
 ## [0.5.0](https://github.com/Serraniel/sendan/compare/v0.4.4...v0.5.0) (2026-12-11)
 
 
