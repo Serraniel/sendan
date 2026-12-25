@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.5.2](https://github.com/Serraniel/sendan/compare/v0.5.1...v0.5.2) (2026-12-23)
+
+
+### Bug Fixes
+
+* **deps:** regenerate the notices for @sveltejs/kit and svelte ([30c3262](https://github.com/Serraniel/sendan/commit/30c32623df004e300bb71aed327fc078cd1f1554))
+* **deps:** regenerate the notices for github.com/coder/websocket ([78c4110](https://github.com/Serraniel/sendan/commit/78c4110eee6b1e50087c1a32ea896f1d5696b8c6))
+* **deps:** regenerate the notices for golang.org/x/crypto and golang.org/x/net ([5d72c0a](https://github.com/Serraniel/sendan/commit/5d72c0a96395f860eb720ef52070e11edeead86e))
+
 ## [0.5.1](https://github.com/Serraniel/sendan/compare/v0.5.0...v0.5.1) (2026-12-14)
 
 
