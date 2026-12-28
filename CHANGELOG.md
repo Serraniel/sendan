@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.5.3](https://github.com/Serraniel/sendan/compare/v0.5.2...v0.5.3) (2026-12-28)
+
+
+### Bug Fixes
+
+* **deps:** regenerate the notices for @sveltejs/kit and svelte ([d76b597](https://github.com/Serraniel/sendan/commit/d76b597a0f14df572f85d574911061fc57caffc0))
+* **deps:** regenerate the notices for github.com/coder/websocket, github.com/jackc/pgx/v5 and github.com/jackc/puddle/v2 ([391a553](https://github.com/Serraniel/sendan/commit/391a55389ea66f52eb71b20ae073db283c2004ea))
+
 ## [0.5.2](https://github.com/Serraniel/sendan/compare/v0.5.1...v0.5.2) (2026-12-23)
 
 
